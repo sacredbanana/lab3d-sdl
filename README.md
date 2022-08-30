@@ -542,5 +542,5 @@ Ken Silverman  | Andy Cotter    | Ken Silverman     | Andy Cotter
 Code                                                           | Testing
 -------------------------------------------------------------- | -----------------
 Jan Lönnberg<br>http://koti.mbnet.fi/lonnberg/                 | Ken Silverman
-Katie Stafford<br>https://ktpanda.org/                       | Danny Desse'
+Katie Rust<br>https://ktpanda.org/                             | Danny Desse'
 Cameron Armstrong (Nightfox)<br>http://minotaurcreative.net/   |

@@ -5320,7 +5320,7 @@ void orderinfomenu() {
     textprint(30, 86, 32);
 
     strcpy(textbuf,
-           "Copyright (c) 2013-2015 Katie Stafford");
+           "Copyright (c) 2013-2015 Katie Rust");
     textprint(30, 96, 32);
 
     strcpy(textbuf,
