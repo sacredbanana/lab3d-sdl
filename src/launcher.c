@@ -403,11 +403,12 @@ void gamelaunchermenu() {
     musicon();
 
     draw_ptr[++drawStackTopIndex] = draw_gamelaunchermenu;
- 
+
     while(!done) {
-        if ((sel = getselection(12,7,sel,9)) < 0)
-            done = 1;
-        else {
+        if ((sel = getselection(12,7,sel,9)) < 0) {
+            quitgame = 1;
+            quit();
+        } else {
             switch(sel) {
                 case 0:
                     /* Version 2.1 */
@@ -426,7 +427,7 @@ void gamelaunchermenu() {
                     break;
                 case 3:
                     /* Version 1.0 */
-                    lab3dversion = KENS_LABYRINTH_1_0; 
+                    lab3dversion = KENS_LABYRINTH_1_0;
                     done = 1;
                     break;
                 case 4:

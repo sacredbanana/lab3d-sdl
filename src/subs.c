@@ -1,11 +1,13 @@
 #include "lab3d.h"
 #include "adlibemu.h"
+#include <errno.h>
 #ifdef PLATFORM_AMIGA
 #include "modmusic.h"
 #include "amiga/amiga_video.h"
 #endif
 #include <math.h>
 #include <ctype.h>
+#include <stdarg.h>
 #ifdef ENABLE_HIRES_TEXTURES
 #include "SDL_image.h"
 #endif
@@ -33,46 +35,6 @@ SEQ_DEFINEBUF (2048);
 #endif
 
 static char BADNAME[13]="MESTINXBADLY";
-
-/* Version files take precedence over shared, byte-identical game assets. */
-void game_data_path(char *out, size_t size, const char *name)
-{
-    char local[1024], root[1024], candidate[1024];
-    char *slash;
-    struct stat st;
-    const char *family;
-
-    snprintf(local, sizeof(local), "%s%s", gameroot, name);
-    snprintf(out, size, "%s", local);
-    if (legacyload || stat(local, &st) == 0)
-        return;
-
-    /* These two frames have identical image data in both Ken 2 versions. */
-    if (strcmp(name, "hires/bee-4.png") == 0)
-        name = "hires/bee-2.png";
-
-    snprintf(root, sizeof(root), "%s", gameroot);
-    slash = strrchr(root, '/');
-    if (!slash || slash == root)
-        return;
-    *slash = '\0';
-    slash = strrchr(root, '/');
-    if (!slash)
-        return;
-    *slash = '\0';
-
-    family = (lab3dversion == KENS_LABYRINTH_1_0 ||
-              lab3dversion == KENS_LABYRINTH_1_1) ? "Ken1" :
-             (lab3dversion == WALKEN) ? "Walken" : "Ken2";
-    snprintf(candidate, sizeof(candidate), "%s/shared/%s/%s", root, family, name);
-    if (stat(candidate, &st) == 0) {
-        snprintf(out, size, "%s", candidate);
-        return;
-    }
-    snprintf(candidate, sizeof(candidate), "%s/shared/%s", root, name);
-    if (stat(candidate, &st) == 0)
-        snprintf(out, size, "%s", candidate);
-}
 
 void fatal_error(const char* fmt, ...) {
     char txt[1024];
@@ -344,12 +306,9 @@ void loadboard()
 #endif
 
     unsigned char *RGBATexture=malloc(64*64*4);
-    
-    sprintf(filepath, "%sboards.dat", gameroot);
-    sprintf(filepathUpper, "%sBOARDS.DAT", gameroot);
+
     if (lab3dversion == KENS_LABYRINTH_1_0 || lab3dversion == KENS_LABYRINTH_1_1) {
-        if (((fil = open(filepath, O_RDONLY|O_BINARY, 0)) != -1)||
-            ((fil = open(filepathUpper, O_RDONLY|O_BINARY, 0)) != -1)) {
+        if ((fil = fileio_open("boards.dat", O_RDONLY|O_BINARY, 0, FIO_ASSET | FIO_ALTCASE)) != -1) {
             lseek(fil, ((long)boardnum)<<13, SEEK_SET);
             read(fil, &board[0], 8192);
             close(fil);
@@ -359,10 +318,7 @@ void loadboard()
             fatal_error("Can't find boards.dat.");
         }
     } else {
-        sprintf(filepath, "%sboards.kzp", gameroot);
-        sprintf(filepathUpper, "%sBOARDS.KZP", gameroot);
-        if (((fil = open(filepath, O_RDONLY|O_BINARY, 0)) != -1)||
-            ((fil = open(filepathUpper, O_RDONLY|O_BINARY, 0)) != -1))
+        if ((fil = fileio_open("boards.kzp", O_RDONLY|O_BINARY, 0, FIO_ASSET | FIO_ALTCASE)) != -1)
         {
             prepdie = 0;
             numwarps = 0;
@@ -636,12 +592,7 @@ void loadtables()
 {
     K_INT16 fil;
 
-    printf("%s", gameroot);
-
-    game_data_path(filepath, sizeof(filepath), "tables.dat");
-    game_data_path(filepathUpper, sizeof(filepathUpper), "TABLES.DAT");
-    if (((fil = open(filepath, O_RDONLY|O_BINARY, 0)) != -1)||
-        ((fil = open(filepathUpper, O_RDONLY|O_BINARY, 0)) != -1))
+    if ((fil = fileio_open("tables.dat", O_RDONLY|O_BINARY, 0, FIO_ASSET | FIO_ALTCASE)) != -1)
     {
         readLE32(fil, &sintable[0], 8192);
         readLE32(fil, &tantable[0], 4096);
@@ -1090,7 +1041,7 @@ int read_ini(FILE* input, char* buf, int buflen, char **keyp, char **valp, int *
         if (*line == '#') continue;
 
         end = line + strlen(line) - 1;
-        while (strlen(line) > 0 && isspace(*end)) 
+        while (strlen(line) > 0 && isspace(*end))
             *end-- = 0;
 
         if (*line =='[' && *end == ']') {
@@ -1212,8 +1163,7 @@ void loadwalls(int replace, int showprogress)
 
 #ifdef ENABLE_HIRES_TEXTURES
     // This will crash SDL_Image when building from Xcode. Building outside Xcode works though...
-    game_data_path(filepath, sizeof(filepath), "wallparams.ini");
-    if (replace && (params = fopen(filepath, "rt")) != NULL) {
+    if (replace && (params = fileio_fopen("wallparams.ini", "rt", FIO_ASSET)) != NULL) {
         dotransition = 0;
         int curwall = 0;
         char buf[256];
@@ -1272,10 +1222,8 @@ void loadwalls(int replace, int showprogress)
         fclose(params);
     }
 #endif
-    sprintf(filepath, "%swalls.kzp", gameroot);
-    sprintf(filepathUpper, "%sWALLS.KZP", gameroot);
-    if (((fil = open(filepath, O_RDONLY|O_BINARY, 0)) != -1)||
-        ((fil = open(filepathUpper, O_RDONLY|O_BINARY, 0)) != -1))
+
+    if ((fil = fileio_open("walls.kzp", O_RDONLY|O_BINARY, 0, FIO_ASSET | FIO_ALTCASE)) != -1)
     {
         bmpkind[0] = 0;
         wallheader[0] = 8;
@@ -1582,16 +1530,14 @@ K_INT16 loadgame(K_INT16 gamenum)
     filename[6] = 'E', filename[7] = gamenum+48;
     filename[8] = '.', filename[9] = 'D', filename[10] = 'A';
     filename[11] = 'T', filename[12] = 0;
-    sprintf(filepathUpper, "%s%s", gameroot, filename);
-    if((fil=open(filepathUpper, O_RDONLY|O_BINARY, 0))==-1) {
+    fil = fileio_open(filename, O_RDONLY|O_BINARY, 0, FIO_USER | FIO_ASSET);
+    if (fil == -1) {
         filename[0] = 's', filename[1] = 'a', filename[2] = 'v';
         filename[3] = 'g', filename[4] = 'a', filename[5] = 'm';
         filename[6] = 'e', filename[7] = gamenum+48;
         filename[8] = '.', filename[9] = 'd', filename[10] = 'a';
         filename[11] = 't', filename[12] = 0;
-        sprintf(filepath, "%s%s", gameroot, filename);
-
-        if((fil=open(filepath, O_RDONLY|O_BINARY, 0))==-1)
+        if((fil=fileio_open(filename, O_RDONLY|O_BINARY, 0, FIO_USER | FIO_ASSET))==-1)
             return -1;
     }
     musicoff();
@@ -1761,14 +1707,11 @@ K_INT16 savegame(K_INT16 gamenum)
     /* If we have an upper case copy of this save game, destroy it. */
 
     sprintf(filename, "SAVGAME%d.DAT", gamenum);
-    sprintf(filepathUpper, "%s%s", gameroot, filename);
-
-    unlink(filepathUpper);
+    fileio_unlink(filename, FIO_USER);
 
     sprintf(filename, "savgame%d.dat", gamenum);
-    sprintf(filepath, "%s%s", gameroot, filename);
-    if((fil=open(filepath, O_CREAT|O_WRONLY|O_BINARY,
-                 S_IWRITE|S_IREAD|S_IRGRP|S_IROTH))==-1) {
+    if((fil=fileio_open(filename, O_CREAT|O_WRONLY|O_BINARY,
+                        S_IWRITE|S_IREAD|S_IRGRP|S_IROTH, FIO_USER))==-1) {
         return(-1);
     }
     write(fil, &hiscorenam[0], 16);
@@ -1959,7 +1902,7 @@ void drawintroduction() {
             k = 0;
             if (numboards == 10)
                 k = 32;
-        
+
               statusbardraw(sharemessplc, k, 64-sharemessplc, 32, m, 32, sharewaremessage);
               statusbardraw(0, k, 64-sharemessplc, 32, 256+m+sharemessplc, 32, sharewaremessage);*/
             sharemessplc--;
@@ -2385,18 +2328,13 @@ static int opensong(char *filename)
 
     if (lab3dversion == WALKEN) {
         /* One loose .KSM file per song rather than a songs.kzp archive. */
-        sprintf(filepath, "%s%.8s.ksm", gameroot, filename);
-        sprintf(filepathUpper, "%s%.8s.KSM", gameroot, filename);
-        if (((infile = open(filepath, O_RDONLY|O_BINARY, 0))==-1)&&
-            ((infile = open(filepathUpper, O_RDONLY|O_BINARY, 0))==-1))
+        sprintf(filepath, "%.8s.KSM", filename);
+        if ((infile = fileio_open(filepath, O_RDONLY|O_BINARY, 0, FIO_ASSET | FIO_ALTCASE)) == -1)
             return(-1);
         return(infile);
     }
 
-    sprintf(filepath, "%ssongs.kzp", gameroot);
-    sprintf(filepathUpper, "%sSONGS.KZP", gameroot);
-    if (((infile = open(filepath, O_RDONLY|O_BINARY, 0))==-1)&&
-        ((infile = open(filepathUpper, O_RDONLY|O_BINARY, 0))==-1))
+    if ((infile = fileio_open("songs.kzp", O_RDONLY|O_BINARY, 0, FIO_ASSET | FIO_ALTCASE))==-1)
         return(-1);
     readLE16(infile, &numfiles, 2);
     i = 0;
@@ -2437,13 +2375,14 @@ K_INT16 loadmusic(char *filename)
 
 #ifdef PLATFORM_AMIGA
     if (musicsource == MUSIC_SOURCE_MOD) {
-        int result;
+        int result = -1;
         char modname[32];
         snprintf(modname, sizeof(modname), "mods/%.8s.mod", filename);
-        game_data_path(filepath, sizeof(filepath), modname);
-        PL_LockSound();
-        result = modmusic_load(filepath);
-        PL_UnlockSound();
+        if (fileio_get_path(filepath, sizeof(filepath), modname, FIO_ASSET | FIO_ALTCASE)) {
+            PL_LockSound();
+            result = modmusic_load(filepath);
+            PL_UnlockSound();
+        }
         if (result) fprintf(stderr, "MOD music unavailable: %s\n", filepath);
         return result;
     }
@@ -2455,20 +2394,7 @@ K_INT16 loadmusic(char *filename)
         if (musicsource == MUSIC_SOURCE_MIDI)
         {
             /* Open KSM->MIDI instrument translation table... */
-            sprintf(filepath, "%sksmmidi.txt", gameroot);
-            file = fopen(filepath, "rt");
-            if (file == NULL) {
-                file = fopen("ksmmidi.txt", "rt");
-            }
-#if defined(__unix__) && !defined(__APPLE__)
-            // Try system installation paths if not found
-            if (file == NULL) {
-                file = fopen("/usr/local/share/ken/ksmmidi.txt", "rt");
-                if (file == NULL) {
-                    file = fopen("/usr/share/ken/ksmmidi.txt", "rt");
-                }
-            }
-#endif
+            file = fileio_fopen("ksmmidi.txt", "rt", FIO_ASSET | FIO_GLOBAL);
             if (file==NULL) {
                 fprintf(stderr, "ksmmidi.txt not found; music disabled.\n");
                 musicsource = MUSIC_SOURCE_NONE;
@@ -2480,10 +2406,7 @@ K_INT16 loadmusic(char *filename)
         }
         if (musicsource == MUSIC_SOURCE_ADLIB || musicsource == MUSIC_SOURCE_ADLIB_RANDOM)
         {
-            sprintf(filepath, "%sinsts.dat", gameroot);
-            sprintf(filepathUpper, "%sINSTS.DAT", gameroot);
-            if(((infile=open(filepath, O_RDONLY|O_BINARY, 0))==-1)&&
-               ((infile=open(filepathUpper, O_RDONLY|O_BINARY, 0))==-1))
+            if(((infile=fileio_open("insts.dat", O_RDONLY|O_BINARY, 0, FIO_ASSET | FIO_ALTCASE))==-1))
                 return(-1);
             for(i=0;i<256;i++)
             {
@@ -2622,7 +2545,7 @@ void musicon()
         for(i=0;i<numchans;i++)
         {
             if (musicsource == MUSIC_SOURCE_ADLIB || musicsource == MUSIC_SOURCE_ADLIB_RANDOM)
-            {   
+            {
                 for(j=0;j<11;j++)
                     instbuf[j] = inst[trinst[chantrack[i]]][j];
                 instbuf[1] = ((instbuf[1]&192)|(63-trvol[chantrack[i]]));
@@ -3454,42 +3377,27 @@ K_INT16 kgif(K_INT16 filenum)
     if (filenum<0) {
         switch(filenum) {
             case -1:
-                game_data_path(filepath, sizeof(filepath), "lab3d.gif");
-                game_data_path(filepathUpper, sizeof(filepathUpper), "LAB3D.GIF");
-                if (((fil = open(filepath, O_RDONLY|O_BINARY, 0)) == -1)&&
-                    ((fil = open(filepathUpper, O_RDONLY|O_BINARY, 0)) == -1))
+                if ((fil = fileio_open("lab3d.gif", O_RDONLY|O_BINARY, 0, FIO_ASSET | FIO_ALTCASE)) == -1)
                     return(-1);
                 break;
             case -2:
-                sprintf(filepath, "%send1.gif", gameroot);
-                sprintf(filepathUpper, "%sEND1.GIF", gameroot);
-                if (((fil = open(filepath, O_RDONLY|O_BINARY, 0)) == -1)&&
-                    ((fil = open(filepathUpper, O_RDONLY|O_BINARY, 0)) == -1))
+                if ((fil = fileio_open("end1.gif", O_RDONLY|O_BINARY, 0, FIO_ASSET | FIO_ALTCASE)) == -1)
                     return(-1);
                 break;
             case -3:
-                sprintf(filepath, "%send2.gif", gameroot);
-                sprintf(filepathUpper, "%sEND2.GIF", gameroot);
-                if (((fil = open(filepath, O_RDONLY|O_BINARY, 0)) == -1)&&
-                    ((fil = open(filepathUpper, O_RDONLY|O_BINARY, 0)) == -1))
+                if ((fil = fileio_open("end2.gif", O_RDONLY|O_BINARY, 0, FIO_ASSET | FIO_ALTCASE)) == -1)
                     return(-1);
                 break;
             case -4:
-                sprintf(filepath, "%send3.gif", gameroot);
-                sprintf(filepathUpper, "%sEND3.GIF", gameroot);
-                if (((fil = open(filepath, O_RDONLY|O_BINARY, 0)) == -1)&&
-                    ((fil = open(filepathUpper, O_RDONLY|O_BINARY, 0)) == -1))
+                if ((fil = fileio_open("end3.gif", O_RDONLY|O_BINARY, 0, FIO_ASSET | FIO_ALTCASE)) == -1)
                     return(-1);
                 break;
             default:
                 return(-1);
         }
     } else {
-        sprintf(filepath, "%slab3d.kzp", gameroot);
-        sprintf(filepathUpper, "%sLAB3D.KZP", gameroot);
-        if (((fil = open(filepath, O_RDONLY|O_BINARY, 0)) == -1)&&
-            ((fil = open(filepathUpper, O_RDONLY|O_BINARY, 0)) == -1))
-                return(-1);
+        if ((fil = fileio_open("lab3d.kzp", O_RDONLY|O_BINARY, 0, FIO_ASSET | FIO_ALTCASE)) == -1)
+            return(-1);
     }
 
     if (filenum == 1)
@@ -3677,7 +3585,6 @@ K_INT16 kgif(K_INT16 filenum)
     fwrite(screenbuffer, screenbufferwidth, screenbufferheight, dfil);
     fclose(dfil);
     */
-
     UploadOverlay();
 
     return 0;
@@ -3724,7 +3631,7 @@ void textprint(K_INT16 x, K_INT16 y, char coloffs)
             walnume = (character>>6)+125;
         else
             walnume = (character>>6)+textwall;
-            
+
         drawtooverlay((character&7)<<3, ((character&63)>>3)<<3,
                       8, 8, x, y, walnume-1, coloffs);
         x+=8;
@@ -3740,10 +3647,7 @@ K_INT16 loadstory(K_INT16 boardnume)
     K_INT16 fil;
 
     ototclock = totalclock;
-    sprintf(filepath, "%sstory.kzp", gameroot);
-    sprintf(filepathUpper, "%sSTORY.KZP", gameroot);
-    if (((fil = open(filepath, O_RDONLY|O_BINARY, 0)) == -1)&&
-        ((fil = open(filepathUpper, O_RDONLY|O_BINARY, 0)) == -1))
+    if ((fil = fileio_open("story.kzp", O_RDONLY|O_BINARY, 0, FIO_ASSET | FIO_ALTCASE)) == -1)
         return(-1);
     readLE16(fil, &storyoffs[0], 256);
     lseek(fil, (long)(storyoffs[boardnume+34]), SEEK_SET);
@@ -4021,9 +3925,9 @@ static int default_hiscores() {
 
     FILE* f;
     memset(buf, 0, 16);
-    sprintf(filepath, "%shiscore.dat", gameroot);
-    f = fopen(filepath, "wb");
-    if (!f) return 0;
+    f = fileio_fopen("hiscore.dat", "wb", FIO_USER);
+    if (!f)
+        return 0;
     for (level = 0; level < 30; level++) {
         for (pos = 0; pos < 8; pos++) {
             if (level == 28) {
@@ -4055,14 +3959,10 @@ void hiscorecheck()
     PL_SwapBuffers();
     picrot(posx, posy, posz, ang);
 
-    sprintf(filepath, "%shiscore.dat", gameroot);
-    sprintf(filepathUpper, "%sHISCORE.DAT", gameroot);
-    fil = open(filepath, O_RDWR|O_BINARY, 0);
-    if (fil == -1)
-        fil = open(filepathUpper, O_RDWR|O_BINARY, 0);
+    fil = fileio_open("hiscore.dat", O_RDWR|O_BINARY, 0, FIO_USER | FIO_ALTCASE);
     if (fil == -1) {
         if (default_hiscores())
-            fil = open(filepath, O_RDWR|O_BINARY, 0);
+            fil = fileio_open("hiscore.dat", O_RDWR|O_BINARY, 0, FIO_USER);
         if (fil == -1)
             return;
     }
@@ -4251,8 +4151,11 @@ void hiscorecheck()
             textprint(180-(strlen(textbuf)<<2), 155+1, lab3dversion == KENS_LABYRINTH_1_0 || lab3dversion == KENS_LABYRINTH_1_1 ? 106 :114);
             setuptextbuf(scorecount);
             textprint(215, 145+1, lab3dversion == KENS_LABYRINTH_1_0 || lab3dversion == KENS_LABYRINTH_1_1 ? 33 : (char)35);
-            lseek(fil, (long)(boardnum<<7), SEEK_SET);
-            write(fil, &tempbuf[0], 128);
+            if (lseek(fil, (long)(boardnum<<7), SEEK_SET) == -1 ||
+                write(fil, &tempbuf[0], 128) != 128) {
+                fprintf(stderr, "Could not update high-score file: %s\n",
+                        strerror(errno));
+            }
         }
     }
     else
@@ -4546,11 +4449,9 @@ void screencapture()
 
     if (screen!=NULL) {
         R_ReadPixelsBGR(screen, screenwidth, screenheight);
-        strcpy(filepath, gameroot);
-        strcat(filepath, filename);
-        unlink(filepath);
-        file=open(filepath, O_CREAT|O_WRONLY|O_BINARY,
-                  S_IREAD|S_IWRITE|S_IRGRP|S_IROTH);
+        fileio_unlink(filename, FIO_USER);
+        file=fileio_open(filename, O_CREAT|O_WRONLY|O_BINARY,
+                        S_IREAD|S_IWRITE|S_IRGRP|S_IROTH, FIO_USER);
         if (file!=-1) {
             if (write(file, BMPHeader, 54)==54) {
                 if (write(file, screen, size-54)==size-54) {
@@ -5151,7 +5052,7 @@ void sodamenu()
         loadstory(-34);
     else
         loadstory(-33);
-   
+
 
     draw_ptr[++drawStackTopIndex] = drawsodamenu;
 
@@ -5381,7 +5282,7 @@ void drawloadsavegamemenu()
     }
     strcpy(&textbuf[0], "#: Name:       Board: Score: Time:");
     textprint(55, 52 + n + 1, 48);
-    
+
     j = 0;
     for (i = 70 + n; i < 166 + n; i += 12)
     {
@@ -5456,32 +5357,22 @@ K_INT16 loadsavegamemenu()
     {
         for (j = 0; j < 8; j++)
         {
-            sprintf(filename, "SAVGAME%d.DAT", j);
-            sprintf(filepathUpper, "%s%s", gameroot, filename);
-            if ((fil = open(filepathUpper, O_RDONLY | O_BINARY, 0)) != -1)
+            sprintf(filename, "savgame%d.dat", j);
+            if ((fil = fileio_open(filename, O_RDONLY | O_BINARY, 0, FIO_USER | FIO_ASSET | FIO_ALTCASE)) != -1)
             {
                 gamexist[j] = 1;
                 read(fil, &gamehead[j][0], 27);
                 close(fil);
             }
             else {
-                sprintf(filename, "savgame%d.dat", j);
-                sprintf(filepath, "%s%s", gameroot, filename);
-                if ((fil = open(filepath, O_RDONLY | O_BINARY, 0)) != -1)
-                {
-                    gamexist[j] = 1;
-                    read(fil, &gamehead[j][0], 27);
-                    close(fil);
-                }
-                else
-                    gamexist[j] = 0;
+                gamexist[j] = 0;
             }
         }
         gameheadstat = 1;
     }
 
     draw_ptr[++drawStackTopIndex] = drawloadsavegamemenu;
-    
+
     if (whichmenu == 1)
     {
         do
@@ -5558,7 +5449,7 @@ K_INT16 newgamemenu()
         n = 0;
     else
         n = 20;
-    
+
     draw_ptr[++drawStackTopIndex] = drawepisodeselectionmenu;
 
     newgameplace = getselection(28, 87, newgameplace, 3);
@@ -5575,7 +5466,7 @@ K_INT16 newgamemenu()
         newgameplace=(-newgameplace)-1;
         return -1;
     }
-    
+
     draw_ptr[++drawStackTopIndex] = drawdifficultymenu;
 
     if (skilevel < 0) skilevel = 0;
@@ -5721,7 +5612,7 @@ void FindJoysticks() {
 
 void ProcessEvent(PL_Event* event) {
     int sk, scan;
-    
+
     switch(event->type)
     {
         case PL_QUIT:

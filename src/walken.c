@@ -124,10 +124,7 @@ void walkenloadwalls(void)
     unsigned char *walsegg;
     K_INT16 i, j, fil, cnt, n, minfilt, magfilt;
 
-    sprintf(filepath, "%swalls.kzp", gameroot);
-    sprintf(filepathUpper, "%sWALLS.KZP", gameroot);
-    if (((fil = open(filepath, O_RDONLY|O_BINARY, 0)) == -1)&&
-        ((fil = open(filepathUpper, O_RDONLY|O_BINARY, 0)) == -1))
+    if ((fil = fileio_open("walls.kzp", O_RDONLY|O_BINARY, 0, FIO_ASSET | FIO_ALTCASE)) == -1)
         fatal_error("Can't find walls.kzp.");
 
     if (read(fil, flags, WALKEN_NUMWALLS) != WALKEN_NUMWALLS)
@@ -207,16 +204,10 @@ static unsigned char *loadwav(const char *name, long *length)
     FILE *f;
 
     *length = 0;
-    sprintf(filepath, "%s%s.WAV", gameroot, name);
-    if ((f = fopen(filepath, "rb")) == NULL) {
-        int i;
-        sprintf(filepath, "%s%s.wav", gameroot, name);
-        for (i = strlen(gameroot); filepath[i] != '.'; i++)
-            filepath[i] = tolower((unsigned char)filepath[i]);
-        if ((f = fopen(filepath, "rb")) == NULL) {
-            fprintf(stderr, "Missing sound %s.WAV\n", name);
-            return NULL;
-        }
+    sprintf(filepath, "%s.WAV", name);
+    if ((f = fileio_fopen(filepath, "rb", FIO_ASSET | FIO_ALTCASE)) == NULL) {
+        fprintf(stderr, "Missing sound %s.WAV\n", name);
+        return NULL;
     }
 
     if (fread(header, 1, 12, f) != 12 || memcmp(header, "RIFF", 4) ||
@@ -314,10 +305,7 @@ static void walkenloadboard(void)
     unsigned char cells[4096];
     K_INT16 i, j, k, fil;
 
-    sprintf(filepath, "%sboards.dat", gameroot);
-    sprintf(filepathUpper, "%sBOARDS.DAT", gameroot);
-    if (((fil = open(filepath, O_RDONLY|O_BINARY, 0)) == -1)&&
-        ((fil = open(filepathUpper, O_RDONLY|O_BINARY, 0)) == -1))
+    if ((fil = fileio_open("boards.dat", O_RDONLY|O_BINARY, 0, FIO_ASSET | FIO_ALTCASE)) == -1)
         fatal_error("Can't find boards.dat.");
     lseek(fil, ((long)boardnum)<<12, SEEK_SET);
     if (read(fil, cells, 4096) != 4096)
@@ -832,15 +820,15 @@ static int opensaved(K_INT16 gamenum, int write)
 {
     int fil;
 
-    sprintf(filepathUpper, "%sSAVGAME%d.DAT", gameroot, gamenum);
-    sprintf(filepath, "%ssavgame%d.dat", gameroot, gamenum);
+    sprintf(filepathUpper, "SAVGAME%d.DAT", gamenum);
+    sprintf(filepath, "savgame%d.dat", gamenum);
     if (write) {
-        unlink(filepath);
-        return open(filepathUpper, O_BINARY|O_CREAT|O_WRONLY|O_TRUNC,
-                    S_IWRITE|S_IREAD|S_IRGRP|S_IROTH);
+        fileio_unlink(filepath, FIO_USER);
+        return fileio_open(filepathUpper, O_BINARY|O_CREAT|O_WRONLY|O_TRUNC,
+                           S_IWRITE|S_IREAD|S_IRGRP|S_IROTH, FIO_USER);
     }
-    if ((fil = open(filepathUpper, O_BINARY|O_RDONLY, 0)) == -1)
-        fil = open(filepath, O_BINARY|O_RDONLY, 0);
+    if ((fil = fileio_open(filepathUpper, O_BINARY|O_RDONLY, 0, FIO_USER)) == -1)
+        fil = fileio_open(filepath, O_BINARY|O_RDONLY, 0, FIO_USER);
     return fil;
 }
 

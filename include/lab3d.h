@@ -1,4 +1,5 @@
 #include "buildconfig.h"
+#include "fileio.h"
 
 #ifdef __APPLE__
 #include <CoreFoundation/CoreFoundation.h>
@@ -252,7 +253,7 @@
 #define TRACE(fmt,...) printf("%s: " fmt "\n", __PRETTY_FUNCTION__, ## __VA_ARGS__)
 #endif
 
-#ifdef _MSC_VER 
+#ifdef _MSC_VER
 #define S_ISDIR(mode)  (((mode) & S_IFMT) == S_IFDIR)
 #define strncasecmp _strnicmp
 #define strcasecmp _stricmp
@@ -521,9 +522,7 @@ EXTERN K_INT16 vel, mxvel, myvel, svel, maxvel;
 EXTERN K_INT16 posz, hvel, lastunlock, lastshoot, saidwelcome;
 EXTERN K_UINT16 convavailpages, convwalls;
 EXTERN unsigned char gamehead[8][27], gamexist[8];
-EXTERN K_INT16 legacyload;
-EXTERN char gameroot[512], filepath[1024], filepathUpper[512];
-void game_data_path(char *out, size_t size, const char *name);
+EXTERN char filepath[1024], filepathUpper[512];
 EXTERN K_INT16 texturecreationneeded;
 EXTERN int stereo;
 EXTERN int mouseverticalmovement;
@@ -588,9 +587,10 @@ void initialize();
 void initmemory();
 void initvideo();
 void initaudio();
-void initgraphics(int showlogos);
+void initgraphics(int showlogos, int load_replacements);
 void inittablesandsettings();
-void initgameversion();
+void initgameversion(lab3dversion_t version);
+lab3dversion_t detectgameversion();
 void freememory();
 void clearimgcache();
 void resetaudio();
@@ -997,13 +997,8 @@ EXTERN GLint colourformat;
 EXTERN int debugmode;
 
 /* LAB3D version to emulate (0 = v2.1 (Epic reg.), 1 = v1.1 (AdvSys reg.)). */
-EXTERN enum {
-    KENS_LABYRINTH_1_0,
-    KENS_LABYRINTH_1_1,
-    KENS_LABYRINTH_2_0,
-    KENS_LABYRINTH_2_1,
-    WALKEN              /* 1992 pre-release of v1.0, see src/walken.c */
-} lab3dversion;
+EXTERN lab3dversion_t lab3dversion;
+
 
 /* Things that aren't constants anymore really... */
 EXTERN int rnumwalls;

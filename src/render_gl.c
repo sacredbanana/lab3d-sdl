@@ -12,6 +12,7 @@
 #include "adlibemu.h"
 #include <math.h>
 #include <ctype.h>
+#include <errno.h>
 
 /* LoadImageCache() needs SDL_image whether or not hi-res texture replacement
    is compiled in, exactly as subs.c used to. */
@@ -193,7 +194,7 @@ void ShrinkImageWeight (Uint32* src, Uint32* dest, int sw, int sh, int xs, int y
         }
     }
 }
-#if !defined(min) && !defined(__SWITCH__) 
+#if !defined(min) && !defined(__SWITCH__)
 #define min(x, y) ({ typeof(x) _x_; typeof(y) _y_; _x_=(x); _y_=(y); _x_ < _y_ ? _x_ : _y_ })
 #endif
 
@@ -336,7 +337,11 @@ imgcache* LoadImageCache(const char* fname, int repeatx, int minfilt, int magfil
         }
         cur = cur->next;
     }
-    game_data_path(filepath, sizeof(filepath), fname);
+
+    if (!fileio_get_path(filepath, sizeof(filepath), fname, FIO_ASSET)) {
+        fatal_error( "Could not load image %s: %s", fname, strerror(errno));
+    }
+
     SDL_Surface* base_image = IMG_Load(filepath);
     if (!base_image) {
         fatal_error( "Could not load image %s: %s", fname, SDL_GetError());

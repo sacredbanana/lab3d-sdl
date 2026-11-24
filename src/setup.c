@@ -1903,56 +1903,22 @@ void loadsettings(void) {
     char buf[256];
     char *key, *val;
     int curline = 0;
-    #ifdef __APPLE__
-    const char filePath[256] = {0};
-    CFURLRef appUrlRef = CFBundleCopyResourceURL(CFBundleGetMainBundle(), CFSTR("kenfiles"), NULL, NULL);
-    CFStringRef filePathRef = CFURLCopyPath(appUrlRef);
-    const char* resourcePath = CFStringGetCStringPtr(filePathRef, kCFStringEncodingUTF8);
-    snprintf(filePath, sizeof(filePath), "%s/settings.ini", resourcePath);
-    input = fopen(filePath, "r");
-    
-    // Release references
-    CFRelease(filePathRef);
-    CFRelease(appUrlRef);
-    #else
-    // Try local settings.ini first
-    input = fopen("settings.ini", "r");
-    
-    #if defined(__unix__) && !defined(__APPLE__)
-    // If not found locally on Linux, try user's home directory
-    if (input == NULL) {
-        const char* home = getenv("HOME");
-        if (home) {
-            char home_settings[512];
-            snprintf(home_settings, sizeof(home_settings), "%s/.config/ken/settings.ini", home);
-            input = fopen(home_settings, "r");
-        }
-    }
-    
-    // If still not found, try system installation paths
-    if (input == NULL) {
-        input = fopen("/usr/local/share/ken/settings.ini.example", "r");
-        if (input == NULL) {
-            input = fopen("/usr/share/ken/settings.ini.example", "r");
-        }
-    }
-    #endif
-    #endif
+
+    input = fileio_fopen("settings.ini", "r", FIO_USER | FIO_ASSET | FIO_GLOBAL);
 
     setting_section_t* cursection = NULL;
     setting_t* cursetting = NULL;
 
     load_default_settings();
 
+#ifdef __SWITCH__
     if (input == NULL) {
-        #ifdef __SWITCH__
         input = fopen("romfs:/settings_switch.ini", "r");
-        #else
-        if (legacyload)
-            setup();
-        else
-            return;
-        #endif
+    }
+#endif
+
+    if (input == NULL) {
+        return;
     }
 
     if (!key_settings[0].name) {
@@ -2018,20 +1984,7 @@ void loadsettings(void) {
 }
 
 void savesettings(void) {
-    #ifdef __APPLE__
-    const char filePath[256] = {0};
-    CFURLRef appUrlRef = CFBundleCopyResourceURL(CFBundleGetMainBundle(), CFSTR("kenfiles"), NULL, NULL);
-    CFStringRef filePathRef = CFURLCopyPath(appUrlRef);
-    const char* resourcePath = CFStringGetCStringPtr(filePathRef, kCFStringEncodingUTF8);
-    snprintf(filePath, sizeof(filePath), "%s/settings.ini", resourcePath);
-    FILE *output = fopen(filePath, "w");
-    
-    // Release references
-    CFRelease(filePathRef);
-    CFRelease(appUrlRef);
-    #else
-    FILE *output = fopen("settings.ini", "w");
-    #endif
+    FILE *output = fileio_fopen("settings.ini", "w", FIO_USER | FIO_GLOBAL);
 
     setting_section_t* cursection = sections;
     setting_t* cursetting = NULL;
@@ -2055,162 +2008,22 @@ void savesettings(void) {
     fclose(output);
 }
 
-void setup(void) {
-    int i, j, k, walcounter;
-    unsigned int l;
-    unsigned char *v;
-    int deskw, deskh;
+void setup(void)
+{
+    initgameversion(KENS_LABYRINTH_2_1);
 
-    configure();
-    statusbaryoffset=250;
+    introskip = 1;
 
-    /* Display accuracy not important in setup... */
+    inittablesandsettings();
 
-    PL_Init();
+    fullscreen = 0;
 
-    PL_GetDesktopSize(&deskw, &deskh);
-
-    if (deskw >= 800 && deskh >= 640) {
-        screenwidth=720; screenheight=480;
-    } else {
-        screenwidth=360; screenheight=240;
-    }
-
-    if (PL_OpenVideo() != 0)
-        fatal_error("Video mode set failed.");
-
-    PL_SetBrightness(1.0); /* Zap gamma correction. */
-
-    virtualscreenwidth=360;
-    virtualscreenheight=240;
-
-    largescreentexture=0;
-
-    if (largescreentexture) {
-        /* One large 512x512 texture. */
-
-        screenbufferwidth=screenbufferheight=512;
-    } else {
-        /* 6*11 matrix of 64x64 tiles with 1 pixel wide borders on shared
-           edges. */
-
-        screenbufferwidth=374;
-        screenbufferheight=746;
-    }
-
-    screenbuffer=malloc(screenbufferwidth*screenbufferheight);
-#ifdef PLATFORM_AMIGA
-    screenbuffer32=NULL;
-#else
-    screenbuffer32=malloc((size_t)screenbufferwidth*screenbufferheight*4);
-#endif
-
-    linecompare(479);
-
-    if (screenbuffer==NULL) {
-        fatal_error("Insufficient memory.");
-    }
-
-    fprintf(stderr,"Loading configuration file...\n");
-
-    loadtables();
-    fullfilter=partialfilter=GL_NEAREST;
-    vidmode = 1;
-    mute = 0;
-    moustat = 1;
-    joyenable = 1;
-
-    musicsource= MUSIC_SOURCE_NONE;
-    speechstatus=0;
-
-    fprintf(stderr,"Allocating memory...\n");
-    if (((lzwbuf = malloc(12304-8200)) == NULL)||
-        ((lzwbuf2=malloc(8200))==NULL))
-    {
-        fatal_error("Error #3: Memory allocation failed.");
-    }
-
-    convwalls = numwalls;
-
-    if ((pic = malloc((numwalls-initialwalls)<<12)) == NULL)
-    {
-        fatal_error("Error #4: This computer does not have enough memory.");
-    }
-    walcounter = initialwalls;
-    if (convwalls > initialwalls)
-    {
-        v = pic;
-        for(i=0;i<convwalls-initialwalls;i++)
-        {
-            walseg[walcounter] = v;
-            walcounter++;
-            v += 4096;
-        }
-    }
-    l = 0;
-    for(i=0;i<240;i++)
-    {
-        times90[i] = l;
-        l += 90;
-    }
-    less64inc[0] = 16384;
-    for(i=1;i<64;i++)
-        less64inc[i] = 16384 / i;
-    for(i=0;i<256;i++)
-        keystatus[i] = 0;
-
-    cur_joystick_index = -1;
-    cur_controller_index = -1;
-
-    FindJoysticks();
-
-    R_InitOverlay();
-
-    saidwelcome = 0;
-    fprintf(stderr,"Loading intro pictures...\n");
-
-    if (lab3dversion == KENS_LABYRINTH_1_0 || lab3dversion == KENS_LABYRINTH_1_1) {
-        kgif(-1);
-        k=0;
-        for(i=0;i<16;i++)
-            for(j=1;j<17;j++)
-            {
-                spritepalette[k++] = (opaldef[i][0]*j)/17;
-                spritepalette[k++] = (opaldef[i][1]*j)/17;
-                spritepalette[k++] = (opaldef[i][2]*j)/17;
-            }
-        fprintf(stderr,"Loading old graphics...\n");
-        loadwalls(0, 1);
-        fade(63);
-        k=0;
-        for(i=0;i<16;i++)
-            for(j=1;j<17;j++)
-            {
-                palette[k++] = (opaldef[i][0]*j)/17;
-                palette[k++] = (opaldef[i][1]*j)/17;
-                palette[k++] = (opaldef[i][2]*j)/17;
-            }
-        settransferpalette();
-        keynames[ACTION_OLD_LOAD] = "LOAD game";
-        keynames[ACTION_OLD_SAVE] = "SAVE game";
-
-    } else {
-        /* The ingame palette is stored in this GIF! */
-        kgif(1);
-        memcpy(spritepalette,palette,768);
-
-        kgif(0);
-        settransferpalette();
-        fprintf(stderr,"Loading graphics...\n");
-        loadwalls(0, 1);
-
-        kgif(1);
-        fade(63);
-    }
+    initvideo();
+    initaudio();
+    initmemory();
+    initgraphics(0, 0);
 
     setupmenu(0);
-
     savesettings();
     PL_Shutdown();
-    exit(0);
 }

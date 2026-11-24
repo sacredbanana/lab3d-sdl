@@ -379,6 +379,44 @@ static int playdemo(demofile_t* demoplaying, demofile_t* demorecording, int rewi
     }
 }
 
+static void print_version() {
+    printf("LAB3D/SDL version %d.%d.%d\n", LAB3D_VERSION_MAJOR, LAB3D_VERSION_MINOR, LAB3D_VERSION_PATCH);
+}
+
+static void print_help() {
+    printf("Command line options:\n");
+    printf(" -h, -help                Print this help.\n");
+    printf(" -V, -version             Print version.\n");
+    printf(" -basedir <dir>           Set base directory for game data.\n");
+    printf(" -userdir <dir>           Set user directory for save files and settings.\n");
+    printf(" -1.0, -1.1, -2.0,\n");
+    printf("   -2.1, -walken          Skip launcher and load specified version directly\n");
+    printf(" -res <w> <h> <virtual w> <virtual h>\n");
+    printf("                          Set screen resolution.  Default: 800 600 360 240\n");
+    printf(" -asp <aspw> <asph>       Aspect ratio correction.  Default: 1.0 1.0\n");
+    printf(" -win                     Start in window mode.\n");
+    printf(" -fullscreen              Start in fullscreen mode.\n");
+    printf(" -nearest                 Use nearest neighbor texture resize filter.\n");
+    printf(" -trilinear               Use trilinear texture resize filter.\n");
+    printf(" -stereo                  Enable stereoscopic view.\n");
+    printf(" -gmmusic                 Use General MIDI for music.\n");
+    printf(" -admusic                 Use Adlib emulation for music.\n");
+    printf(" -nomusic                 Don't play music.\n");
+    printf(" -sound                   Enable sound.\n");
+    printf(" -nosound                 Disable sound.\n");
+    printf(" -skip                    Skip intro sequence and start a new game right away.\n");
+    printf(" -load <slot>             Load a saved game from one of the 8 available slots.\n");
+    printf(" -record <dem>            Record a demo.\n");
+    printf(" -recordx <dem>           Same as -record but saves an uncompressed demo file.\n");
+    printf(" -play <dem>              Play a demo file.\n");
+    printf(" -setup                   Start in settings menu.\n");
+#ifdef PLATFORM_AMIGA
+    printf(" -keepmode                Reuse the saved screen mode, no requester.\n");
+    printf(" -askmode                 Always show the screen mode requester.\n");
+#endif
+    printf(" -v, -debug               Verbose output.\n");
+}
+
 int main(int argc,char **argv)
 {
     char ksmfile[15], hitnet, cheatkeysdown, won;
@@ -400,40 +438,14 @@ int main(int argc,char **argv)
     setMesaConfig();
     #endif
 
+    // Early argument parsing for version and help flags
     for(i=1;i<argc;i++) {
         if ((strcmp(argv[i],"-V")==0)||(strcmp(argv[i],"-version")==0)) {
-            printf("LAB3D/SDL version %d.%d.%d\n", LAB3D_VERSION_MAJOR, LAB3D_VERSION_MINOR, LAB3D_VERSION_PATCH);
+            print_version();
             return 0;
         }
         else if ((strcmp(argv[i],"-h")==0)||(strcmp(argv[i],"-help")==0)) {
-            printf("Command line options:\n");
-            printf(" -h, -help                Print this help.\n");
-            printf(" -V, -version             Print version.\n");
-            printf(" -res <w> <h> <virtual w> <virtual h>\n");
-            printf("                          Set screen resolution.  Default: 800 600 360 240\n");
-            printf(" -asp <aspw> <asph>       Aspect ratio correction.  Default: 1.0 1.0\n");
-            printf(" -win                     Start in window mode.\n");
-            printf(" -fullscreen              Start in fullscreen mode.\n");
-            printf(" -nearest                 Use nearest neighbor texture resize filter.\n");
-            printf(" -trilinear               Use trilinear texture resize filter.\n");
-            printf(" -stereo                  Enable stereoscopic view.\n");
-            printf(" -gmmusic                 Use General MIDI for music.\n");
-            printf(" -admusic                 Use Adlib emulation for music.\n");
-            printf(" -nomusic                 Don't play music.\n");
-            printf(" -sound                   Enable sound.\n");
-            printf(" -nosound                 Disable sound.\n");
-            printf(" -skip                    Skip intro sequence and start a new game right away.\n");
-            printf(" -load <slot>             Load a saved game from one of the 8 available slots.\n");
-            printf(" -record <slot> <dem>     Load a game (slot 1-8) and record a demo.\n");
-            printf("                          If <slot> is set to 0 a new game will be started.\n");
-            printf(" -recordx <slot> <dem>    Same as -record but saves an uncompressed demo file.\n");
-            printf(" -play <dem>              Play a demo file.\n");
-            printf(" -setup                   Start in settings menu.\n");
-#ifdef PLATFORM_AMIGA
-            printf(" -keepmode                Reuse the saved screen mode, no requester.\n");
-            printf(" -askmode                 Always show the screen mode requester.\n");
-#endif
-            printf(" -v, -debug               Verbose output.\n");
+            print_help();
             return 0;
         }
     }
@@ -448,136 +460,257 @@ int main(int argc,char **argv)
     romfsInit();
     #endif
 
-    /* Started from Workbench there is no argv[0] to look at. */
-    if (argc > 0 && argv[0] != NULL && strlen(argv[0])>=5) {
-        if (strcmp(argv[0]+strlen(argv[0])-5,"setup")==0)
-            setup();
-    }
 
-    debugmode=0;
+    debugmode = 0;
 
-    for(i=1;i<argc;i++) {
-        if ((strcmp(argv[i],"-res")==0)&&(i+4<argc)) {
-            screenwidth=atoi(argv[++i]);
-            screenheight=atoi(argv[++i]);
-            virtualscreenwidth=atof(argv[++i]);
-            virtualscreenheight=atof(argv[++i]);
+    {
+        const char* demo_playfile = NULL;
+        const char* demo_recordfile = NULL;
+        const char* exedir = NULL;
+        const char* basedir = NULL;
+        const char* userdir = NULL;
 
-            if ((screenwidth<=0)||(screenheight<=0)) {
-                fprintf(stderr,"Invalid screen resolution; using default.\n");
-                screenwidth=800; screenheight=600;
-            }
-            if ((virtualscreenwidth<320.0)||(virtualscreenheight<200.0)) {
-                fprintf(stderr,"Invalid 2D resolution; using default.\n");
-                virtualscreenwidth=360; virtualscreenheight=240;
-            }
+        int force_version = -1;
+        int cmd_setup = 0;
+        int demo_record_format = 0;
+        int cmd_introskip = 0;
+
+        /* Started from Workbench there is no argv[0] to look at. */
+        if (argc > 0 && argv[0] != NULL && strlen(argv[0])>=5) {
+            if (strcmp(argv[0]+strlen(argv[0])-5,"setup")==0)
+                cmd_setup = 1;
         }
-        else if ((strcmp(argv[i],"-asp")==0)&&(i+2<argc)) {
-            aspw=atof(argv[++i]);
-            asph=atof(argv[++i]);
 
-            if ((aspw<=0.1)||(asph<=0.1)) {
-                fprintf(stderr,"Invalid aspect ratio correction; using default.\n");
-                aspw=1.0; asph=1.0;
-            }
-        }
-        else if (strcmp(argv[i],"-skip")==0) {
-            introskip = 1;
-        }
-        else if ((strcmp(argv[i],"-load")==0)&&(i+1<argc)) {
-            j = atoi(argv[++i]);
+        for(i = 1; i < argc; i++) {
+            const char* arg = argv[i];
 
-            if (j > 0 && j <= 8) {
-                cmd_loadgame = j;
-                introskip = 1;
-            }
-        }
-        else if (strcmp(argv[i],"-stereo")==0) {
-            stereo = 1;
-        }
-        else if (((k=(strcmp(argv[i],"-recordx")==0)) ||
-                  (strcmp(argv[i],"-record")==0))
-                 &&(i+2<argc)) {
-            printf("k=%d\n",k);
-            j = atoi(argv[++i]);
+            #define ARG(txt) else if (!strcmp(arg, txt))
+            #define ARG2(txt1, txt2) else if (!strcmp(arg, txt1) || !strcmp(arg, txt2))
+            #define CHECK_NARGS(n) if (i + n >= argc) { fprintf(stderr, "Not enough arguments for %s\n", arg); return 1; }
 
-            if (j > 0 && j <= 8) {
-                cmd_loadgame = j;
-                introskip = 1;
+            if (!strcmp(arg, "-setup")) {
+                cmd_setup = 1;
             }
 
-            demorecording = demofile_open(argv[++i], demovars, 1, k);
-        }
-        else if ((strcmp(argv[i],"-play")==0)&&(i+1<argc)) {
-            demoplaying = demofile_open(argv[++i], demovars, 0, 0);
-            if (!demoplaying)
-                fatal_error("failed to load demo");
-            introskip = 1;
-        }
-        else if (strcmp(argv[i],"-win")==0) fullscreen=0;
-        else if (strcmp(argv[i],"-fullscreen")==0) fullscreen=1;
-        else if (strcmp(argv[i],"-nearest")==0) {
-            fullfilter=partialfilter=GL_NEAREST;
-        }
-        else if (strcmp(argv[i],"-trilinear")==0) {
-            fullfilter=GL_LINEAR_MIPMAP_LINEAR;
-            partialfilter=GL_LINEAR;
-        }
-        else if (strcmp(argv[i],"-gmmusic")==0)
-            musicsource = MUSIC_SOURCE_MIDI;
-        else if (strcmp(argv[i],"-admusic")==0)
-            musicsource = MUSIC_SOURCE_ADLIB;
-        else if (strcmp(argv[i],"-admusicran")==0)
-            musicsource = MUSIC_SOURCE_ADLIB_RANDOM;
-        else if (strcmp(argv[i],"-nomusic")==0)
-            musicsource = MUSIC_SOURCE_NONE;
-        else if (strcmp(argv[i],"-sound")==0)
-            speechstatus=2;
-        else if (strcmp(argv[i],"-nosound")==0)
-            speechstatus=0;
+            ARG2("-debug", "-v") {
+                debugmode = 1;
+            }
+
+            // Data arguments
+            ARG("-basedir") {
+                CHECK_NARGS(1);
+                basedir = argv[++i];
+            }
+            ARG("-userdir") {
+                CHECK_NARGS(1);
+                userdir = argv[++i];
+            }
+
+            ARG("-res") {
+                CHECK_NARGS(4);
+                screenwidth = atoi(argv[++i]);
+                screenheight = atoi(argv[++i]);
+                virtualscreenwidth = atof(argv[++i]);
+                virtualscreenheight = atof(argv[++i]);
+
+                if ((screenwidth<=0)||(screenheight<=0)) {
+                    fprintf(stderr,"Invalid screen resolution; using default.\n");
+                    screenwidth=800; screenheight=600;
+                }
+                if ((virtualscreenwidth<320.0)||(virtualscreenheight<200.0)) {
+                    fprintf(stderr,"Invalid 2D resolution; using default.\n");
+                    virtualscreenwidth=360; virtualscreenheight=240;
+                }
+            }
+
+            ARG("-asp") {
+                CHECK_NARGS(2);
+                aspw = atof(argv[++i]);
+                asph = atof(argv[++i]);
+
+                if ((aspw<=0.1)||(asph<=0.1)) {
+                    fprintf(stderr,"Invalid aspect ratio correction; using default.\n");
+                    aspw = 1.0; asph = 1.0;
+                }
+            }
+
+            ARG("-skip") {
+                cmd_introskip = 1;
+            }
+
+            // Version args
+            ARG2("-2", "-2.1") {
+                force_version = KENS_LABYRINTH_2_1;
+            }
+            ARG("-2.0") {
+                force_version = KENS_LABYRINTH_2_0;
+            }
+            ARG("-1.1") {
+                force_version = KENS_LABYRINTH_1_1;
+            }
+            ARG("-1.0") {
+                force_version = KENS_LABYRINTH_1_0;
+            }
+            ARG("-walken") {
+                force_version = WALKEN;
+            }
+
+            ARG("-load") {
+                CHECK_NARGS(1);
+                j = atoi(argv[++i]);
+
+                if (j > 0 && j <= 8) {
+                    cmd_loadgame = j;
+                    cmd_introskip = 1;
+                }
+            }
+
+            // Demo record / play
+            ARG("-record") {
+                CHECK_NARGS(1);
+                demo_record_format = 0;
+                demo_recordfile = argv[++i];
+            }
+            ARG("-recordx") {
+                CHECK_NARGS(1);
+                demo_record_format = 1;
+                demo_recordfile = argv[++i];
+            }
+            ARG("-play") {
+                CHECK_NARGS(1);
+                demo_playfile = argv[++i];
+            }
+
+            // Video options
+            ARG("-win") {
+                fullscreen = 0;
+            }
+            ARG("-fullscreen") {
+                fullscreen = 1;
+            }
+            ARG("-stereo") {
+                stereo = 1;
+            }
+            ARG("-nearest") {
+                fullfilter = partialfilter = GL_NEAREST;
+            }
+            ARG("-trilinear") {
+                fullfilter = GL_LINEAR_MIPMAP_LINEAR;
+                partialfilter = GL_LINEAR;
+            }
+
+            // Music / soundoptions
+            ARG("-gmmusic") {
+                musicsource = MUSIC_SOURCE_MIDI;
+            }
+            ARG("-admusic") {
+                musicsource = MUSIC_SOURCE_ADLIB;
+            }
+            ARG("-admusicran") {
+                musicsource = MUSIC_SOURCE_ADLIB_RANDOM;
+            }
+            ARG("-nomusic") {
+                musicsource = MUSIC_SOURCE_NONE;
+            }
+            ARG("-sound") {
+                speechstatus = 2;
+            }
+            ARG("-nosound") {
+                speechstatus = 0;
+            }
+
 #ifdef PLATFORM_AMIGA
-        else if (strcmp(argv[i],"-keepmode")==0)
-            amiga_cfg_askmode = 0;
-        else if (strcmp(argv[i],"-askmode")==0)
-            amiga_cfg_askmode = 1;
+            ARG("-keepmode") {
+                amiga_cfg_askmode = 0;
+            }
+            ARG("-askmode") {
+                amiga_cfg_askmode = 1;
+            }
 #endif
-        else if (strcmp(argv[i],"-setup")==0)
+        }
+
+#ifdef PLATFORM_SDL
+        exedir = SDL_GetBasePath();
+        if (userdir == NULL) {
+            userdir = SDL_GetPrefPath("", "lab3d-sdl");
+        }
+        fileio_init(exedir, basedir, userdir);
+        SDL_free(exedir);
+#else
+        // Not quite sure how to do this for Amiga yet
+        exedir = ".";
+        fileio_init(exedir, basedir, userdir);
+#endif
+
+        if (cmd_setup) {
             setup();
-        else if ((strcmp(argv[i],"-debug")==0) ||
-                 (strcmp(argv[i],"-v")==0))
-            debugmode=1;
+            return 0;
+        }
+
+        if (demo_playfile) {
+            demoplaying = demofile_open(demo_playfile, demovars, 0, 0);
+            if (!demoplaying) {
+                fprintf(stderr, "Failed to open demo file %s for playback.\n", demo_playfile);
+                return 1;
+            }
+        }
+        if (demo_recordfile) {
+            demorecording = demofile_open(demo_recordfile, demovars, 1, demo_record_format);
+            if (!demorecording) {
+                fprintf(stderr, "Failed to open demo file %s for recording.\n", demo_recordfile);
+                return 1;
+            }
+        }
+
+        lab3dversion = KENS_LABYRINTH_2_1;
+
+        int is_multiversion = fileio_is_directory("gamedata/Ken2.1", FIO_ASSET | FIO_GLOBAL);
+
+        // Run game launcher
+        if (is_multiversion) {
+            if (force_version != -1) {
+                initgameversion(force_version);
+            } else {
+                initgameversion(KENS_LABYRINTH_2_1);
+
+                introskip = 1;
+
+                inittablesandsettings();
+                initvideo();
+                initmemory();
+                initaudio();
+                initgraphics(0, 0);
+
+                introskip = 0;
+
+                FindJoysticks();
+
+                gamelaunchermenu();
+                musicoff();
+
+                // At this point, gamelaunchermenu has set lab3dversion. Reset everything and reinitialize.
+                freememory();
+                clearimgcache();
+
+                initgameversion(lab3dversion);
+            }
+        } else {
+            lab3dversion = detectgameversion();
+            initgameversion(lab3dversion);
+        }
+
+        introskip = cmd_introskip;
     }
 
-    lab3dversion = KENS_LABYRINTH_2_1;
-    initgameversion();
+    fileio_init_save_path();
+
     inittablesandsettings();
     initvideo();
     initmemory();
-    initaudio();
-
-    if (!legacyload) {
-        loadmusic("BEGIN");
-        musicon();
-    }
-    initgraphics(0);
-
-    if (!legacyload) {
-        gamelaunchermenu();
-        musicoff();
-        #if !defined(__SWITCH__)
-        PL_CloseVideo();
-        #endif
-        freememory();
-        clearimgcache();
-        initgameversion();
-        inittablesandsettings();
-        initvideo();
-        initmemory();
-        resetaudio();
-    }
+    resetaudio();
 
     initialize();
-    
+
     if (argc >= 2 && argv[argc-1] != NULL)
     {
         for(i=0;i<8;i++) {
@@ -607,7 +740,7 @@ int main(int argc,char **argv)
 
     if (stereo)
         setup_stereo(stereo);
-        
+
     /* Fork v1.1 off to its own main function here. */
 
     if (lab3dversion == KENS_LABYRINTH_1_0 || lab3dversion == KENS_LABYRINTH_1_1) {
@@ -624,7 +757,7 @@ int main(int argc,char **argv)
         return 0;
     }
 
-    
+
 
     /* Introduction... */
     kgif(1);

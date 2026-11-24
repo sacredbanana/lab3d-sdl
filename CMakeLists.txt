@@ -102,6 +102,7 @@ file(GLOB LAB3D_PROJECT_INCLUDES
 file(GLOB LAB3D_PROJECT_SOURCES
   ${MAIN_SOURCE_DIR}/adlibemu.c
   ${MAIN_SOURCE_DIR}/demo.c
+  ${MAIN_SOURCE_DIR}/fileio.c
   ${MAIN_SOURCE_DIR}/graphx.c
   ${MAIN_SOURCE_DIR}/init.c
   ${MAIN_SOURCE_DIR}/lab3d.c

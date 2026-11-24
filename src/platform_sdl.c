@@ -99,13 +99,11 @@ void PL_UnlockSound(void) { if (soundmutex) SDL_UnlockMutex(soundmutex); }
 /* ----------------------------------------------------------------- video */
 
 static SDL_Surface *loadicon(void) {
-    SDL_Surface *icon = SDL_LoadBMP("ken.bmp");
-#if defined(__unix__) && !defined(__APPLE__)
-    if (icon == NULL)
-        icon = SDL_LoadBMP("/usr/local/share/ken/ken.bmp");
-    if (icon == NULL)
-        icon = SDL_LoadBMP("/usr/share/ken/ken.bmp");
-#endif
+    SDL_Surface *icon = NULL;
+    if (fileio_get_path(filepath, sizeof(filepath), "ken.bmp", FIO_ASSET | FIO_GLOBAL)) {
+        icon = SDL_LoadBMP(filepath);
+    }
+
     if (icon == NULL)
         fprintf(stderr, "Warning: ken.bmp (icon file) not found.\n");
     return icon;

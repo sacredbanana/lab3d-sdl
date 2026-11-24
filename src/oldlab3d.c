@@ -894,7 +894,7 @@ void oldmain(void)
             }
             if (moustat == 0)
                 bstatus|=readmouse(&mousx,&mousy);
-                
+
                  if (!mouseverticalmovement)
                     mousy = 0;
 
@@ -2260,17 +2260,16 @@ K_INT16 oldloadgame(K_INT16 gamenum)
     filename[6] = 'E', filename[7] = gamenum+48;
     filename[8] = '.', filename[9] = 'D', filename[10] = 'A';
     filename[11] = 'T', filename[12] = 0;
-    sprintf(filepathUpper, "%s%s", gameroot, filename);
-    if((fil=open(filepathUpper,O_BINARY|O_RDONLY,
-                 S_IWRITE|S_IREAD|S_IRGRP|S_IROTH))==-1) {
+    fil = fileio_open(filename, O_BINARY|O_RDONLY,
+                     S_IWRITE|S_IREAD|S_IRGRP|S_IROTH, FIO_USER);
+    if(fil==-1) {
         filename[0] = 's', filename[1] = 'a', filename[2] = 'v';
         filename[3] = 'g', filename[4] = 'a', filename[5] = 'm';
         filename[6] = 'e', filename[7] = gamenum+48;
         filename[8] = '.', filename[9] = 'd', filename[10] = 'a';
         filename[11] = 't', filename[12] = 0;
-        sprintf(filepath, "%s%s", gameroot, filename);
-        if((fil=open(filepath,O_BINARY|O_RDONLY,
-                     S_IWRITE|S_IREAD|S_IRGRP|S_IROTH))==-1)
+        if((fil=fileio_open(filename,O_BINARY|O_RDONLY,
+                           S_IWRITE|S_IREAD|S_IRGRP|S_IROTH, FIO_USER))==-1)
             return(-1);
     }
     readLE16(fil,&board[0][0],8192);
@@ -2408,18 +2407,15 @@ K_INT16 oldsavegame(K_INT16 gamenum)
     filename[6] = 'e', filename[7] = gamenum+48;
     filename[8] = '.', filename[9] = 'd', filename[10] = 'a';
     filename[11] = 't', filename[12] = 0;
-    sprintf(filepath, "%s%s", gameroot, filename);
-    unlink(filepath);
+    fileio_unlink(filename, FIO_USER);
 
     filename[0] = 'S', filename[1] = 'A', filename[2] = 'V';
     filename[3] = 'G', filename[4] = 'A', filename[5] = 'M';
     filename[6] = 'E', filename[7] = gamenum+48;
     filename[8] = '.', filename[9] = 'D', filename[10] = 'A';
     filename[11] = 'T', filename[12] = 0;
-    sprintf(filepathUpper, "%s%s", gameroot, filename);
-
-    if((fil=open(filepathUpper,O_BINARY|O_CREAT|O_WRONLY,
-                 S_IWRITE|S_IREAD|S_IRGRP|S_IROTH))==-1)
+    if((fil=fileio_open(filename,O_BINARY|O_CREAT|O_WRONLY,
+                       S_IWRITE|S_IREAD|S_IRGRP|S_IROTH, FIO_USER))==-1)
         return(-1);
     writeLE16(fil,&board[0][0],8192);
     write(fil,&mboard[0][0],4096);
@@ -2669,25 +2665,14 @@ K_INT16 oldintroduction(void)
                     {
                         if (numboards == 0)
                         {
-                            sprintf(filepath, "%sboards.dat", gameroot);
-                            if ((fil = open(filepath,O_BINARY|O_RDONLY,
-                                            S_IREAD)) != -1)
+                            if ((fil = fileio_open("boards.dat", O_BINARY|O_RDONLY,
+                                            S_IREAD, FIO_ASSET | FIO_ALTCASE)) != -1)
                             {
                                 numboards = 27;
                                 close(fil);
                             }
-                            else
-                            {
-                                sprintf(filepathUpper, "%sBOARDS.DAT", gameroot);
-                                if ((fil = open(filepathUpper,O_BINARY|O_RDONLY,
-                                            S_IREAD)) != -1)
-                                {
-                                    numboards = 27;
-                                    close(fil);
-                                }
-                            }
                         }
-                                      
+
                         setnewkeystatus(PLK_SPACE, 0);
                         setnewkeystatus(PLK_RETURN, 0);
                         setnewkeystatus(PLK_ESCAPE, 0);
@@ -2988,11 +2973,8 @@ K_INT16 oldloadstory()
 
     ototclock = totalclock;
 
-    sprintf(filepath, "%sstory.kzp", gameroot);
-    sprintf(filepathUpper, "%sSTORY.KZP", gameroot);
-    if ((fil = open(filepath,O_BINARY|O_RDONLY,S_IREAD)) == -1)
-        if ((fil = open(filepathUpper,O_BINARY|O_RDONLY,S_IREAD)) == -1)
-            return(-1);
+    if ((fil = fileio_open("story.kzp", O_BINARY|O_RDONLY, S_IREAD, FIO_ASSET | FIO_ALTCASE)) == -1)
+        return(-1);
     readLE16(fil,&storyoffs[0],256);
     lseek(fil,(long)(storyoffs[boardnum+1]),SEEK_SET);
     read(fil,&tempbuf[0],4096);
