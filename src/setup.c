@@ -91,15 +91,21 @@ HRESULT CreateLink(LPCSTR lpszPathObj,
 
 void createshortcut(char* errbuf, int errlen) {
     ITEMIDLIST *l;
+
     char p[MAX_PATH];
-    char p2[MAX_PATH];
+    char *p2;
     char p3[MAX_PATH];
     int i;
+
+    p2 = SDL_GetBasePath();
+    if (!p2)
+        return;
 
     fprintf(stderr,"Getting desktop location.\n");
     if (SHGetSpecialFolderLocation(GetDesktopWindow(),
                                    CSIDL_DESKTOPDIRECTORY,&l)!=NOERROR)
         return;
+
     fprintf(stderr,"Converting...\n");
     if (SHGetPathFromIDList(l,p)!=TRUE) return;
     fprintf(stderr,"Desktop location is %s.\n",p);
@@ -112,19 +118,20 @@ void createshortcut(char* errbuf, int errlen) {
 
     fprintf(stderr,"Creating link as %s.\n",p3);
 
-    GetCurrentDirectory(MAX_PATH,p2);
 
-    i=strlen(p2);
-    if (i>MAX_PATH-10) return;
-    if (p2[i-1]=='\\') p2[i-1]=0;
-    strcat(p2,"\\ken.exe");
+    i = strlen(p2);
+    if (i > MAX_PATH - 10) return;
+    if (p2[i - 1] == '\\') p2[i-1] = 0;
+    strcat(p2,"\\Kens-Labyrinth.exe");
 
-    CreateLink(p2, p3,"Ken's Labyrinth","");
+    CreateLink(p2, p3,"Ken's Labyrinth", "");
 
     strcpy(p3,p);
     strcat(p3,"\\Ken's Labyrinth Setup.lnk");
 
-    CreateLink(p2, p3,"Ken's Labyrinth Setup","-setup");
+    CreateLink(p2, p3,"Ken's Labyrinth Setup", "-setup");
+
+    SDL_free(p2);
 }
 #elif defined(linux)
 
@@ -166,7 +173,8 @@ int create_desktop_file(char* path) {
     char *cwd;
     FILE* f;
 
-    if (!(cwd = getcwd(NULL, 0)))
+    cwd = SDL_GetBasePath();
+    if (!cwd)
         return 0;
 
     fprintf(stderr, "Creating %s\n", path);
@@ -178,7 +186,7 @@ int create_desktop_file(char* path) {
         }
     }
     if (!f) {
-        free(cwd);
+        SDL_free(cwd);
         return 0;
     }
 
@@ -186,9 +194,9 @@ int create_desktop_file(char* path) {
     fprintf(f, "Categories=Game;ArcadeGame;\n");
     fprintf(f, "Encoding=UTF-8\n");
     fprintf(f, "Name=Ken's Labyrinth\n");
-    fprintf(f, "Path=%s/\n", cwd);
-    fprintf(f, "Exec=%s/ken\n", cwd);
-    fprintf(f, "Icon=%s/ken.bmp\n", cwd);
+    fprintf(f, "Path=%s\n", cwd);
+    fprintf(f, "Exec=%sken\n", cwd);
+    fprintf(f, "Icon=%sken.bmp\n", cwd);
     fprintf(f, "Type=Application\n");
     fclose(f);
 
