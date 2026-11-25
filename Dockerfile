@@ -2,13 +2,13 @@
 FROM --platform=$BUILDPLATFORM tonistiigi/xx AS xx
 
 # Builder stage with Ubuntu and required tools. Anything newer than Mantic (23.10) gets conflicting signed-by GPG issues.
-FROM --platform=$BUILDPLATFORM ubuntu:25.04 AS builder
+FROM --platform=$BUILDPLATFORM ubuntu:22.04 AS builder
 
 # Copy xx scripts to the build stage
 COPY --from=xx / /
 
 # Prepare apt and install basic tools
-RUN apt-get update && apt-get install -y clang lld cmake
+RUN apt-get update && apt-get install -y clang lld cmake wget
 
 # Export TARGETPLATFORM and other necessary ARGs
 ARG TARGETPLATFORM
@@ -19,6 +19,25 @@ WORKDIR /work
 # Update and install dependencies with architecture considerations
 RUN xx-apt-get install -y libstdc++-11-dev libglu1-mesa libglu1-mesa-dev libsdl2-2.0-0 libsdl2-image-2.0-0 libsdl2-image-dev
 
+# Download and build the latest version of SDL2. This version doesn't link directly to any
+# external libraries (except low-level ones like libc, libdl, etc). Instead, it loads them
+# at runtime.
+#
+# This lets us package a lot fewer dependencies.
+#
+
+RUN mkdir -p /work/sdl-build && \
+  cd /work/sdl-build && \
+  wget https://github.com/libsdl-org/SDL/archive/refs/tags/release-2.32.10.tar.gz -O sdl-source.tar.gz && \
+  tar zxvf sdl-source.tar.gz && \
+  mv SDL-release-* sdl-source
+
+RUN cd /work/sdl-build/ && \
+  mkdir build && \
+  cmake -S sdl-source -B build $(xx-clang --print-cmake-defines) -DCMAKE_INSTALL_PREFIX=/work/sdl-build/ && \
+  cmake --build build --parallel && \
+  make -C build install
+
 FROM builder AS builder2
 
 # Copy the source files
@@ -26,9 +45,11 @@ COPY . .
 
 # Configure and build the project
 RUN cd build && rm -rf * && \
-    cmake $(xx-clang --print-cmake-defines) .. && \
+    cmake $(xx-clang --print-cmake-defines) -DCMAKE_PREFIX_PATH=/work/sdl-build .. && \
     make && \
     make install
+
+RUN python3 tools/appimage/copy_deps.py /work/dist/linux/ken --cc xx-clang -L /work/sdl-build/lib --dest /work/dist/linux/libs
 
 # After make install (around line 29):
 # Create .deb package

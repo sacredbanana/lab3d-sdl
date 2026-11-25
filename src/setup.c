@@ -169,13 +169,8 @@ int makedirs(char* path) {
     }
 }
 
-int create_desktop_file(char* path) {
-    char *cwd;
+int create_desktop_file(const char* path, const char* basepath, const char* exepath, const char* iconpath) {
     FILE* f;
-
-    cwd = SDL_GetBasePath();
-    if (!cwd)
-        return 0;
 
     fprintf(stderr, "Creating %s\n", path);
     f = fopen(path, "w");
@@ -186,7 +181,6 @@ int create_desktop_file(char* path) {
         }
     }
     if (!f) {
-        SDL_free(cwd);
         return 0;
     }
 
@@ -194,9 +188,9 @@ int create_desktop_file(char* path) {
     fprintf(f, "Categories=Game;ArcadeGame;\n");
     fprintf(f, "Encoding=UTF-8\n");
     fprintf(f, "Name=Ken's Labyrinth\n");
-    fprintf(f, "Path=%s\n", cwd);
-    fprintf(f, "Exec=%sken\n", cwd);
-    fprintf(f, "Icon=%sken.bmp\n", cwd);
+    fprintf(f, "Path=%s\n", basepath);
+    fprintf(f, "Exec=%s\n", exepath);
+    fprintf(f, "Icon=%s\n", iconpath);
     fprintf(f, "Type=Application\n");
     fclose(f);
 
@@ -204,24 +198,87 @@ int create_desktop_file(char* path) {
 }
 
 
-void createshortcut(char* errbuf, int errlen) {
+static void do_create_shortcuts(char* errbuf, int errlen, const char* basepath, const char* exepath, const char* iconpath) {
+    char *deskpath = NULL;
     char *home = getenv("HOME");
-    char *deskpath;
+
     if (!home) {
         strncpy(errbuf, "could not get home dir", errlen);
         return;
     }
+
     deskpath = malloc(strlen(home) + 64);
     if (!deskpath)
         fatal_error("out of memory");
 
     sprintf(deskpath, "%s/Desktop/Ken's Labyrinth.desktop", home);
-    create_desktop_file(deskpath);
+    create_desktop_file(deskpath, basepath, exepath, iconpath);
 
     sprintf(deskpath, "%s/.local/share/applications/Ken's Labyrinth.desktop", home);
-    create_desktop_file(deskpath);
+    create_desktop_file(deskpath, basepath, exepath, iconpath);
 
     free(deskpath);
+}
+
+void createshortcut(char* errbuf, int errlen) {
+    char *basepath = NULL;
+    char *exepath = NULL;
+    char *iconpath = NULL;
+
+    exepath = getenv("APPIMAGE");
+
+    if (exepath) {
+        char *tptr;
+
+        basepath = strdup(exepath);
+        tptr = &basepath[strlen(basepath) - 1];
+        while (tptr > basepath && *tptr != '/') *tptr-- = 0;
+
+        iconpath = malloc(512);
+        fileio_get_path(iconpath, 512, "ken.png", FIO_USER | FIO_GLOBAL);
+
+        FILE *srcf = NULL;
+        FILE *dstf = NULL;
+        srcf = fileio_fopen("ken.png", "rb", FIO_ASSET | FIO_GLOBAL);
+        if (srcf) {
+            int readlen;
+            unsigned char buffer[1024];
+            dstf = fopen(iconpath, "wb");
+            if (dstf) {
+                while (1) {
+                    readlen = fread(buffer, 1, sizeof(buffer), srcf);
+                    if (!readlen)
+                        break;
+                    fwrite(buffer, 1, readlen, dstf);
+                }
+            }
+        }
+        if (srcf) fclose(srcf);
+        if (dstf) fclose(dstf);
+
+        do_create_shortcuts(errbuf, errlen, basepath, exepath, iconpath);
+
+        free(basepath);
+        free(iconpath);
+
+    } else {
+
+        int length;
+
+        basepath = SDL_GetBasePath();
+        length = strlen(basepath);
+        exepath = malloc(length + 20);
+        iconpath = malloc(length + 20);
+
+        snprintf(exepath, length + 20, "%sken", basepath);
+        snprintf(iconpath, length + 20, "%sken.png", basepath);
+
+        do_create_shortcuts(errbuf, errlen, basepath, exepath, iconpath);
+
+        SDL_free(basepath);
+        free(exepath);
+        free(iconpath);
+    }
 }
 #endif
 

@@ -1,6 +1,6 @@
 ﻿# CMakeList.txt : CMake project for lab3d-sdl
 #
-cmake_minimum_required (VERSION 3.25)
+cmake_minimum_required (VERSION 3.22...3.26)
 
 project(lab3d-sdl)
 
@@ -133,6 +133,7 @@ if (APPLE)
   endforeach ()
   set(RESOURCE_FILES
   ${ICONS_DIR}/ken.bmp
+  ${ICONS_DIR}/ken.png
   ${CMAKE_SOURCE_DIR}/ksmmidi.txt
   )
   set_source_files_properties(
@@ -463,6 +464,7 @@ endif ()
 if (NOT APPLE)
   file(COPY ${CMAKE_SOURCE_DIR}/gamedata DESTINATION ${DIST_DIR})
   file(COPY ${ICONS_DIR}/ken.bmp DESTINATION ${DIST_DIR})
+  file(COPY ${ICONS_DIR}/ken.png DESTINATION ${DIST_DIR})
   file(COPY ${CMAKE_SOURCE_DIR}/ksmmidi.txt DESTINATION ${DIST_DIR})
 endif ()
 
@@ -483,6 +485,7 @@ if (UNIX AND NOT APPLE)
   # Install additional files
   install(FILES
     ${ICONS_DIR}/ken.bmp
+    ${ICONS_DIR}/ken.png
     ${CMAKE_SOURCE_DIR}/ksmmidi.txt
     DESTINATION share/ken
   )

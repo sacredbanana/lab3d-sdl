@@ -15,8 +15,18 @@ jobs:
     steps:
     - uses: actions/checkout@v4
 
+    - name: Read version
+      id: app_version
+      run: echo "version=$(cat version.txt)" >> "$GITHUB_OUTPUT"
+
     - name: Build
       run: ./build-linux.sh
+
+    - name: Build AppImages
+      env:
+        APPIMAGE_EXTRACT_AND_RUN: "1"
+      run: |
+        make -j4 -C tools/appimage
 
     - name: Upload Linux 386 tarball artifact
       uses: actions/upload-artifact@v4
@@ -73,7 +83,7 @@ jobs:
         name: Kens-Labyrinth-Linux-ARM64.deb
         path: dist/linux_arm64/kens-labyrinth-linux-arm64.deb
         if-no-files-found: error
-    
+
     - name: Upload Linux PPC64LE tarball artifact
       uses: actions/upload-artifact@v4
       with:
@@ -86,6 +96,34 @@ jobs:
       with:
         name: Kens-Labyrinth-Linux-PPC64LE.deb
         path: dist/linux_ppc64le/kens-labyrinth-linux-ppc64le.deb
+        if-no-files-found: error
+
+    - name: Upload Linux 386 AppImage artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: Kens-Labyrinth-Linux-386.AppImage
+        path: tools/appimage/Kens-Labyrinth-${{ steps.app_version.outputs.version }}-i686.AppImage
+        if-no-files-found: error
+
+    - name: Upload Linux AMD64 AppImage artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: Kens-Labyrinth-Linux-AMD64.AppImage
+        path: tools/appimage/Kens-Labyrinth-${{ steps.app_version.outputs.version }}-x86_64.AppImage
+        if-no-files-found: error
+
+    - name: Upload Linux ARMv7 AppImage artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: Kens-Labyrinth-Linux-ARMv7.AppImage
+        path: tools/appimage/Kens-Labyrinth-${{ steps.app_version.outputs.version }}-armhf.AppImage
+        if-no-files-found: error
+
+    - name: Upload Linux ARM64 AppImage artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: Kens-Labyrinth-Linux-ARM64.AppImage
+        path: tools/appimage/Kens-Labyrinth-${{ steps.app_version.outputs.version }}-aarch64.AppImage
         if-no-files-found: error
 
   build_nintendo_switch:
@@ -257,7 +295,7 @@ jobs:
         cmake --build . --config Release
         cd ..
         rmdir -force -recurse build
-        
+
     - name: Upload Windows ARM64 artifact
       uses: actions/upload-artifact@v4
       with:
