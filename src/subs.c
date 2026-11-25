@@ -1415,8 +1415,10 @@ void loadwalls(int replace, int showprogress)
             int magfilt = cwparam->magfilt;
 
             if (fullfilter == GL_NEAREST) {
-                magfilt = GL_NEAREST;
                 minfilt = GL_NEAREST;
+            }
+            if (partialfilter == GL_NEAREST) {
+                magfilt = GL_NEAREST;
             }
             if (cwparam->bmpkind_override != -1)
                 bmpkind[i + 1] = cwparam->bmpkind_override;

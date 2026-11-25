@@ -29,6 +29,14 @@ void setupamigaaudio(void);
 void amiga_lock_mode(unsigned long modeid, int w, int h, int d);
 #endif
 
+enum {
+    FILTER_ANISO,
+    FILTER_TRILINEAR,
+    FILTER_NEAREST,
+    FILTER_ANISO_NEAREST,
+    FILTER_TRILINEAR_NEAREST
+};
+
 int selectionmenu(int alts,char *titles[], int *value, const char* menutitle);
 static void draw_mainmenu(void);
 static void draw_setupsetinputgroup(void);
@@ -209,7 +217,7 @@ void createshortcut(char* errbuf, int errlen) {
 }
 #endif
 
-static int inputdevice=1, window_width=640, window_height=480, nearest=0;
+static int inputdevice=1, window_width=640, window_height=480, filtering_selection=0;
 static int music=1,sound=1,fullscr=1,cheat=0,channel=1,musicchannel=1;
 static int soundblock=0, timing=0, texturedepth=1, scaling=2;
 static int setup_ingame=0;
@@ -625,7 +633,9 @@ static char *fullscreenmenu[] = {
 static char *filtermenu[] = {
     "Anisotropic filtering",
     "Trilinear filtering",
-    "No filtering"
+    "Nearest",
+    "Anisotropic / Nearest",
+    "Trilinear / Nearest"
 };
 
 static char *musicmenu[] = {
@@ -849,7 +859,7 @@ void setupsetfullscreen(void) {
 }
 
 void setupsetfiltering(void) {
-    selectionmenu(3,filtermenu,&nearest, "Filtering");
+    selectionmenu(5, filtermenu, &filtering_selection, "Filtering");
 }
 
 void setupsetstereo(void) {
@@ -1272,7 +1282,7 @@ static void draw_mainmenu(void) {
     strcat(textbuf,fullscreenmenu[fullscr]);
     n += 12; textprint(51,n,64);
     strcpy(textbuf,"Filtering: ");
-    strcat(textbuf,filtermenu[nearest]);
+    strcat(textbuf,filtermenu[filtering_selection]);
     n += 12; textprint(51,n,64);
     strcpy(textbuf,"Stereoscopic 3D: ");
     strcat(textbuf,stereoscopicmenu[stereo]);
@@ -1446,10 +1456,38 @@ void configure(void) {
     screenwidth = window_width;
     screenheight = window_height;
     fullscreen = fullscr;
-    fullfilter = nearest == 2 ? GL_NEAREST : GL_LINEAR_MIPMAP_LINEAR;
-    partialfilter=nearest == 2 ? GL_NEAREST : GL_LINEAR;
 
-    anisotropic = (nearest==0);
+    switch (filtering_selection) {
+        case FILTER_ANISO:
+            anisotropic = 1;
+            fullfilter = GL_LINEAR_MIPMAP_LINEAR;
+            partialfilter = GL_LINEAR;
+            break;
+
+        case FILTER_TRILINEAR:
+            anisotropic = 0;
+            fullfilter = GL_LINEAR_MIPMAP_LINEAR;
+            partialfilter = GL_LINEAR;
+            break;
+
+        case FILTER_NEAREST:
+            anisotropic = 0;
+            fullfilter = GL_NEAREST;
+            partialfilter = GL_NEAREST;
+            break;
+
+        case FILTER_ANISO_NEAREST:
+            anisotropic = 1;
+            fullfilter = GL_LINEAR_MIPMAP_LINEAR;
+            partialfilter = GL_NEAREST;
+            break;
+
+        case FILTER_TRILINEAR_NEAREST:
+            anisotropic = 0;
+            fullfilter = GL_LINEAR_MIPMAP_LINEAR;
+            partialfilter = GL_NEAREST;
+            break;
+    }
 
     speechstatus = sound?2:0;
     switch(music) {
@@ -1849,7 +1887,7 @@ static setting_t video_settings[] = {
     INTSETTING(fullscreen, fullscr),
     INTSETTING(width, window_width),
     INTSETTING(height, window_height),
-    INTSETTING(filtering, nearest),
+    INTSETTING(filtering, filtering_selection),
     INTSETTING(scaling, scaling),
     FLOATSETTING(brightness, gammalevel),
     INTSETTING(texturedepth, texturedepth),
