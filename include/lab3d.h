@@ -899,6 +899,7 @@ void drawinputbox();
 int getkeydefstat(int keydef);
 int getkeydefstatlock(int keydef);
 void clearkeydefstat(int keydef);
+int repeatkeydef(int keydef);
 int getkeypressure(int keydef, int pressval, int runpressval);
 void fatal_error(const char* fmt, ...);
 int newkeystatus(int key);
