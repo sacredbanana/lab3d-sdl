@@ -1177,7 +1177,9 @@ typedef struct {
 #define PROGRESS_MIN_MS      40     /* no point going faster than 25 fps */
 #define PROGRESS_MIN_TOTAL_MS 2000
 #else
-#define PROGRESS_SKIP_FRAMES 0
+#define PROGRESS_SKIP_FRAMES 1
+#define PROGRESS_MIN_MS      16
+#define PROGRESS_MIN_TOTAL_MS 2000
 #endif
 
 void loadwalls(int replace, int showprogress)
