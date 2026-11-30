@@ -19,6 +19,9 @@ jobs:
       id: app_version
       run: echo "version=$(cat version.txt)" >> "$GITHUB_OUTPUT"
 
+    - name: Expose GitHub Actions runtime to BuildKit
+      uses: ./.github/actions/buildkit-runtime
+
     - name: Build
       run: ./build-linux.sh
 
