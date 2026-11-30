@@ -183,7 +183,40 @@ jobs:
     steps:
     - uses: actions/checkout@v4
 
+    - name: Check signing secrets
+      id: signing-secrets
+      env:
+        BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
+        P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+        KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        TEAM_ID: ${{ secrets.TEAM_ID }}
+        APPLE_ID: ${{ secrets.APPLE_ID }}
+        NOTARYTOOL_PASSWORD: ${{ secrets.NOTARYTOOL_PASSWORD }}
+      run: |
+        artifact_suffix=
+        signing_available=false
+        if [ -n "$BUILD_CERTIFICATE_BASE64" ] && [ -n "$P12_PASSWORD" ] &&
+           [ -n "$KEYCHAIN_PASSWORD" ] && [ -n "$TEAM_ID" ]; then
+          signing_available=true
+          echo "A complete signing setup is available."
+        else
+          echo "Signing secrets are unavailable; building without code signing."
+        fi
+        echo "signing_available=$signing_available" >> "$GITHUB_OUTPUT"
+
+        if [ "$signing_available" = true ] &&
+           [ -n "$APPLE_ID" ] && [ -n "$NOTARYTOOL_PASSWORD" ]; then
+          echo "notarization_available=true" >> "$GITHUB_OUTPUT"
+        else
+          artifact_suffix=-UNSIGNED
+          echo "notarization_available=false" >> "$GITHUB_OUTPUT"
+          echo "Notarization secrets are unavailable; the output will not be notarized."
+        fi
+        echo "artifact_suffix=$artifact_suffix" >> "$GITHUB_OUTPUT"
+
+
     - name: Install the Apple developer certificate
+      if: steps.signing-secrets.outputs.signing_available == 'true'
       env:
         BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
         P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
@@ -242,15 +275,23 @@ jobs:
         sudo chown -R $(whoami) /opt/local
 
     - name: Build
+      env:
+        SIGNING_AVAILABLE: ${{ steps.signing-secrets.outputs.signing_available }}
+        TEAM_ID: ${{ secrets.TEAM_ID }}
       run: |
         mkdir -p build
         cd build
-        cmake -G Xcode -DCMAKE_PREFIX_PATH=/opt/local -DCMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM=${{ secrets.TEAM_ID }} -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY="Developer ID Application" ..
+        if [ "$SIGNING_AVAILABLE" = "true" ]; then
+          cmake -G Xcode -DCMAKE_PREFIX_PATH=/opt/local -DMACOS_ENABLE_CODE_SIGNING=ON -DCMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM="$TEAM_ID" ..
+        else
+          cmake -G Xcode -DCMAKE_PREFIX_PATH=/opt/local -DMACOS_ENABLE_CODE_SIGNING=OFF ..
+        fi
         cmake --build . --config Release
         brew install create-dmg
         create-dmg ../dist/macOS/Kens-Labyrinth-macOS-Universal.dmg ../dist/macOS/
 
     - name: Notarize
+      if: steps.signing-secrets.outputs.notarization_available == 'true'
       env:
         APPLE_ID: ${{ secrets.APPLE_ID }}
         TEAM_ID: ${{ secrets.TEAM_ID }}
@@ -276,7 +317,7 @@ jobs:
     - name: Upload artifacts
       uses: actions/upload-artifact@v4
       with:
-        name: Kens-Labyrinth-macOS-Universal
+        name: Kens-Labyrinth-macOS-Universal${{ steps.signing-secrets.outputs.artifact_suffix }}
         path: dist/macOS/Kens-Labyrinth-macOS-Universal.dmg
         if-no-files-found: error
 
