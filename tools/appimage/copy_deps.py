@@ -138,10 +138,6 @@ def main():
     df = DependencyFinder(args.cc, args.search_path or [])
     df.resolve_dependencies(bases)
 
-    # These are expected so don't report them
-    df.not_found.discard('ld-linux-x86-64.so.2')
-    df.not_found.discard('ld-linux.so.2')
-
     if df.not_found:
         print('Not found:')
         for lib in sorted(df.not_found):

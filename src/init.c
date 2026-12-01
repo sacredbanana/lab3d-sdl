@@ -575,7 +575,6 @@ lab3dversion_t detectgameversion()
 
     return KENS_LABYRINTH_2_1;
 }
-    int found_gamedata = 0;
 
 void initgameversion(lab3dversion_t vers)
 {
