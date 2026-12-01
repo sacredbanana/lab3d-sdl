@@ -41,6 +41,7 @@ const char* game_version_directory(lab3dversion_t vers);
 
 void fileio_init(const char* exe_dir, const char* base_dir, const char* user_pref_dir);
 void fileio_init_save_path(void);
+int fileio_is_multiversion(void);
 
 int fileio_get_path(char* path, int path_size, const char* filename, int fio_flags);
 int fileio_open(const char* filename, int flags, int mode, int fio_flags);

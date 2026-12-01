@@ -6,8 +6,14 @@
 #define PATH_SIZE 4096
 #define MAX_SEARCH_PATH 8
 
+typedef enum {
+    OPEN_NOT_FOUND,
+    OPEN_FOUND,
+    OPEN_ERROR
+} open_result_t;
+
 typedef struct open_context open_context_t;
-typedef int (*openfunc)(open_context_t* context);
+typedef open_result_t (*openfunc)(open_context_t* context);
 struct open_context {
     char* path_buffer;
     const char* op_descr;
@@ -20,8 +26,11 @@ static char* gamedata_search_path[MAX_SEARCH_PATH];
 static int gamedata_search_path_count = 0;
 
 static char* user_pref_path;
+static char* resource_path;
 
 static int fileio_debug = 0;
+
+static int multiversion;
 
 const char* game_version_directory(lab3dversion_t vers)
 {
@@ -32,6 +41,17 @@ const char* game_version_directory(lab3dversion_t vers)
         case KENS_LABYRINTH_2_1: return "Ken2.1";
         case WALKEN: return "Walken";
         default: return "unknown"; // should not happen
+    }
+}
+
+const char* game_family_directory(lab3dversion_t vers)
+{
+    switch (vers) {
+        case KENS_LABYRINTH_1_0: return "Ken1";
+        case KENS_LABYRINTH_1_1: return "Ken1";
+        case KENS_LABYRINTH_2_0: return "Ken2";
+        case KENS_LABYRINTH_2_1: return "Ken2";
+        default: return NULL;
     }
 }
 
@@ -161,26 +181,40 @@ void fileio_init(const char* exe_dir, const char* base_dir, const char* user_pre
     if (user_pref_dir != NULL) {
         user_pref_path = strdup(user_pref_dir);
         strip_trailing_dir_separators(user_pref_path);
+        printf("User settings saved in: %s\n", user_pref_path);
     }
 
-    try_add_gamedata_path(base_dir);
-    try_add_gamedata_path(exe_dir);
+    if (base_dir != NULL) {
+        try_add_gamedata_path(base_dir);
+
+        if (resource_path != NULL)
+            free(resource_path);
+
+        resource_path = strdup(exe_dir);
+    } else {
+        try_add_gamedata_path(exe_dir);
 
 #ifdef __APPLE__
-    CFURLRef appUrlRef = CFBundleCopyResourceURL(CFBundleGetMainBundle(), CFSTR("kenfiles"), NULL, NULL);
-    CFStringRef filePathRef = CFURLCopyPath(appUrlRef);
-    const char* resourcePath = CFStringGetCStringPtr(filePathRef, kCFStringEncodingUTF8);
-    try_add_gamedata_path(resourcePath);
+        CFURLRef appUrlRef = CFBundleCopyResourceURL(CFBundleGetMainBundle(), CFSTR("kenfiles"), NULL, NULL);
+        CFStringRef filePathRef = CFURLCopyPath(appUrlRef);
+        const char* resourcePath = CFStringGetCStringPtr(filePathRef, kCFStringEncodingUTF8);
+        try_add_gamedata_path(resourcePath);
 
-    // Release references
-    CFRelease(filePathRef);
-    CFRelease(appUrlRef);
+        // Release references
+        CFRelease(filePathRef);
+        CFRelease(appUrlRef);
 #endif
 
 #if defined(__unix__) && !defined(__APPLE__)
-    try_add_gamedata_path("/usr/local/share/ken");
-    try_add_gamedata_path("/usr/share/ken");
+        try_add_gamedata_path("/usr/local/share/ken");
+        try_add_gamedata_path("/usr/share/ken");
 #endif
+    }
+
+    multiversion = 1;
+    if (!fileio_exists("tables.dat", FIO_ASSET | FIO_ALTCASE)) {
+        multiversion = 0;
+    }
 }
 
 void fileio_init_save_path(void)
@@ -194,22 +228,27 @@ void fileio_init_save_path(void)
     }
 }
 
+int fileio_is_multiversion(void)
+{
+    return multiversion;
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 // File path resolution
 ////////////////////////////////////////////////////////////////////////////////
 
-static int call_open_func(open_context_t* context)
+static open_result_t call_open_func(open_context_t* context)
 {
-    int res = context->func(context);
+    open_result_t res = context->func(context);
     if (fileio_debug)
         printf("%s(\"%s\") = %d\n", context->op_descr, context->path_buffer, res);
 
     return res;
 }
 
-static int try_open_altcase(open_context_t* context)
+static open_result_t try_open_altcase(open_context_t* context)
 {
-    int res;
+    open_result_t res;
     if ((res = call_open_func(context)) != 0)
         return res;
 
@@ -221,7 +260,7 @@ static int try_open_altcase(open_context_t* context)
     return 0;
 }
 
-static int try_open_file(open_context_t* context, const char* base, const char* gamedata_part,
+static open_result_t try_open_file(open_context_t* context, const char* base, const char* gamedata_part,
                          const char* version, const char* filename)
 {
     int length = snprintf(
@@ -242,53 +281,69 @@ static int try_open_file(open_context_t* context, const char* base, const char* 
     return try_open_altcase(context);
 }
 
-static int try_open_searchpath(open_context_t* context, const char* gamedata_part, const char* version, const char* filename)
+static open_result_t try_open_gamedata(open_context_t* context, const char* base, const char* filename)
 {
-    int i, res;
-    for (i = 0; i < gamedata_search_path_count; i++) {
-        if ((res = try_open_file(context, gamedata_search_path[i], gamedata_part, version, filename)) != 0)
+    open_result_t res;
+    if (!multiversion || (context->flags & FIO_GLOBAL)) {
+        if ((res = try_open_file(context, base, "", "", filename)) != OPEN_NOT_FOUND)
+            return res;
+    } else {
+        const char* version = game_version_directory(lab3dversion);
+        const char* family = game_family_directory(lab3dversion);
+
+        if ((res = try_open_file(context, base, "gamedata/", version, filename)) != OPEN_NOT_FOUND)
+            return res;
+
+        if (family) {
+            if ((res = try_open_file(context, base, "gamedata/shared/", family, filename)) != OPEN_NOT_FOUND)
+                return res;
+        }
+
+        if ((res = try_open_file(context, base, "gamedata/shared/", "", filename)) != OPEN_NOT_FOUND)
             return res;
     }
-    return 0;
+    return OPEN_NOT_FOUND;
 }
 
-static int try_open(open_context_t* context, const char* filename)
+static open_result_t try_open_searchpath(open_context_t* context, const char* filename)
 {
-    int res;
+    int i;
+    open_result_t res;
+    for (i = 0; i < gamedata_search_path_count; i++) {
+        if ((res = try_open_gamedata(context, gamedata_search_path[i], filename)) != OPEN_NOT_FOUND)
+            return res;
+    }
+    return OPEN_NOT_FOUND;
+}
+
+static open_result_t try_open(open_context_t* context, const char* filename)
+{
+    open_result_t res;
 
     if (context->flags & FIO_USER) {
         if (user_pref_path) {
             // Save or load from user path. If FIO_GLOBAL is set, store directly in that
             // path, otherwise store in a version-specific subdirectory
             const char* version = context->flags & FIO_GLOBAL ?  "" : game_version_directory(lab3dversion);
-            if ((res = try_open_file(context, user_pref_path, "", version, filename)) != 0)
+            if ((res = try_open_file(context, user_pref_path, "", version, filename)) != OPEN_NOT_FOUND)
                 return res;
         } else {
             // No user pref path, just try to store alongside game assets
-            if (context->flags & FIO_GLOBAL) {
-                if ((res = try_open_searchpath(context, "", "", filename)) != 0)
-                    return res;
-            } else {
-                if ((res = try_open_searchpath(context, "gamedata/", game_version_directory(lab3dversion), filename)) != 0)
-                    return res;
-            }
+            return try_open_searchpath(context, filename);
         }
     }
 
     if (context->flags & FIO_ASSET) {
-        if (!(context->flags & FIO_GLOBAL)) {
-            if ((res = try_open_searchpath(context, "gamedata/", game_version_directory(lab3dversion), filename)) != 0)
-                return res;
+        if ((res = try_open_searchpath(context, filename)) != OPEN_NOT_FOUND)
+            return res;
 
-            // The reason we skip looking in "shared" when global is set is because it's for things
-            // that are "version specific" but just happen to be the same between versions
-            if ((res = try_open_searchpath(context, "gamedata/", "shared", filename)) != 0)
+        if ((context->flags & FIO_GLOBAL) && resource_path) {
+            if ((res = try_open_file(context, resource_path, "", "", filename)) != OPEN_NOT_FOUND)
                 return res;
         }
-        if ((res = try_open_searchpath(context, "", "", filename)) != 0)
-            return res;
+
     }
-    return 0;
+    return OPEN_NOT_FOUND;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -359,15 +414,17 @@ typedef struct {
     int fd_return;
 } posix_open_context_t;
 
-static int openfunc_posix_open(open_context_t* base_context)
+static open_result_t openfunc_posix_open(open_context_t* base_context)
 {
     posix_open_context_t* context = (posix_open_context_t*)base_context;
     int fd = open(base_context->path_buffer, context->openflags, context->openmode);
-    if (fd >= 0 || errno != ENOENT) {
+    if (fd >= 0) {
         context->fd_return = fd;
-        return 1;
+        return OPEN_FOUND;
+    } else if (errno == ENOENT) {
+        return OPEN_NOT_FOUND;
     } else {
-        return 0;
+        return OPEN_ERROR;
     }
 }
 
@@ -391,7 +448,7 @@ int fileio_open(const char* filename, int flags, int mode, int fio_flags)
         printf(") ...\n");
     }
 
-    if (!try_open(&context.base, filename))
+    if (try_open(&context.base, filename) != OPEN_FOUND)
         return -1;
 
     return context.fd_return;
@@ -407,16 +464,18 @@ typedef struct {
     FILE* fp_return;
 } fopen_context_t;
 
-static int openfunc_fopen(open_context_t* base_context)
+static open_result_t openfunc_fopen(open_context_t* base_context)
 {
     fopen_context_t* context = (fopen_context_t*)base_context;
 
     FILE* fp = fopen(base_context->path_buffer, context->fopen_mode);
-    if (fp || errno != ENOENT) {
+    if (fp) {
         context->fp_return = fp;
-        return 1;
+        return OPEN_FOUND;
+    } else if (errno == ENOENT) {
+        return OPEN_NOT_FOUND;
     } else {
-        return 0;
+        return OPEN_ERROR;
     }
 }
 
@@ -433,7 +492,7 @@ FILE* fileio_fopen(const char* filename, const char* mode, int fio_flags)
         printf(") ...\n");
     }
 
-    if (!try_open(&context.base, filename))
+    if (try_open(&context.base, filename) != OPEN_FOUND)
         return NULL;
 
     return context.fp_return;
@@ -448,12 +507,16 @@ typedef struct {
     struct stat* stat_ptr;
 } stat_context_t;
 
-static int openfunc_stat(open_context_t* base_context)
+static open_result_t openfunc_stat(open_context_t* base_context)
 {
     stat_context_t* context = (stat_context_t*)base_context;
-    if (stat(base_context->path_buffer, context->stat_ptr) == 0)
-        return 1;
-    return 0;
+    if (stat(base_context->path_buffer, context->stat_ptr) == 0) {
+        return OPEN_FOUND;
+    } else if (errno == ENOENT) {
+        return OPEN_NOT_FOUND;
+    } else {
+        return OPEN_ERROR;
+    }
 }
 
 int fileio_stat(const char* filename, struct stat* stat_ptr, int fio_flags)
@@ -468,7 +531,7 @@ int fileio_stat(const char* filename, struct stat* stat_ptr, int fio_flags)
         printf(") ...\n");
     }
 
-    if (!try_open(&context.base, filename))
+    if (try_open(&context.base, filename) != OPEN_FOUND)
         return -1;
 
     return 0;
@@ -498,7 +561,10 @@ int fileio_get_path(char* path, int path_size, const char* filename, int fio_fla
         printf(") ...\n");
     }
 
-    return try_open(&context.base, filename);
+    if (try_open(&context.base, filename) == OPEN_FOUND)
+        return 1;
+
+    return 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -509,12 +575,14 @@ typedef struct {
     open_context_t base;
 } unlink_context_t;
 
-static int openfunc_unlink(open_context_t* base_context)
+static open_result_t openfunc_unlink(open_context_t* base_context)
 {
     if (unlink(base_context->path_buffer) == 0) {
-        return 1;
+        return OPEN_FOUND;
+    } else if (errno == ENOENT) {
+        return OPEN_NOT_FOUND;
     } else {
-        return 0;
+        return OPEN_ERROR;
     }
 }
 
@@ -528,7 +596,7 @@ int fileio_unlink(const char* filename, int fio_flags)
         printf(") ...\n");
     }
 
-    if (!try_open(&context.base, filename))
+    if (try_open(&context.base, filename) != OPEN_FOUND)
         return -1;
 
     return 0;

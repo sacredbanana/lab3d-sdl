@@ -389,6 +389,7 @@ static void print_help() {
     printf(" -V, -version             Print version.\n");
     printf(" -basedir <dir>           Set base directory for game data.\n");
     printf(" -userdir <dir>           Set user directory for save files and settings.\n");
+    printf(" -nouserdir               Store save files and settings alongside user data.\n");
     printf(" -1.0, -1.1, -2.0,\n");
     printf("   -2.1, -walken          Skip launcher and load specified version directly\n");
     printf(" -res <w> <h> <virtual w> <virtual h>\n");
@@ -466,7 +467,6 @@ int main(int argc,char **argv)
     {
         const char* demo_playfile = NULL;
         const char* demo_recordfile = NULL;
-        const char* exedir = NULL;
         const char* basedir = NULL;
         const char* userdir = NULL;
 
@@ -474,6 +474,7 @@ int main(int argc,char **argv)
         int cmd_setup = 0;
         int demo_record_format = 0;
         int cmd_introskip = 0;
+        int cmd_disable_userdir = 0;
 
         /* Started from Workbench there is no argv[0] to look at. */
         if (argc > 0 && argv[0] != NULL && strlen(argv[0])>=5) {
@@ -504,6 +505,11 @@ int main(int argc,char **argv)
             ARG("-userdir") {
                 CHECK_NARGS(1);
                 userdir = argv[++i];
+                cmd_disable_userdir = 0;
+            }
+            ARG("-nouserdir") {
+                cmd_disable_userdir = 1;
+                userdir = NULL;
             }
 
             ARG("-res") {
@@ -630,16 +636,15 @@ int main(int argc,char **argv)
         }
 
 #ifdef PLATFORM_SDL
-        exedir = SDL_GetBasePath();
-        if (userdir == NULL) {
+        char* exedir = SDL_GetBasePath();
+        if (userdir == NULL && !cmd_disable_userdir) {
             userdir = SDL_GetPrefPath("", "lab3d-sdl");
         }
         fileio_init(exedir, basedir, userdir);
         SDL_free(exedir);
 #else
         // Not quite sure how to do this for Amiga yet
-        exedir = ".";
-        fileio_init(exedir, basedir, userdir);
+        fileio_init(".", basedir, userdir);
 #endif
 
         if (cmd_setup) {
@@ -664,10 +669,8 @@ int main(int argc,char **argv)
 
         lab3dversion = KENS_LABYRINTH_2_1;
 
-        int is_multiversion = fileio_is_directory("gamedata/Ken2.1", FIO_ASSET | FIO_GLOBAL);
-
         // Run game launcher
-        if (is_multiversion) {
+        if (fileio_is_multiversion()) {
             if (force_version != -1) {
                 initgameversion(force_version);
             } else {
