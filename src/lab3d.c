@@ -691,6 +691,10 @@ int main(int argc,char **argv)
                 gamelaunchermenu();
                 musicoff();
 
+                #if !defined(__SWITCH__)
+                PL_CloseVideo();
+                #endif
+
                 // At this point, gamelaunchermenu has set lab3dversion. Reset everything and reinitialize.
                 freememory();
                 clearimgcache();

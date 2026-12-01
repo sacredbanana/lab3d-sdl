@@ -511,37 +511,36 @@ void initgraphics(int showlogos, int load_replacements)
             palette[k++] = (paldef[i][2]*j)/17;
         }
 
-    if (introskip)
-        return;
-
     SetVisibleScreenOffset(0);
     PL_SwapBuffers();
 
     if (moustat == 0)
         moustat = setupmouse();
     if (showlogos && !introskip)
-        PL_LockTimer();
-    oclockspeed = clockspeed;
-    while ((getkeydefstatlock(ACTION_MENU) == 0) &&
-           (getkeydefstatlock(ACTION_MENU_CANCEL) == 0) &&
-           (getkeydefstatlock(ACTION_MENU_SELECT1) == 0) &&
-           (getkeydefstatlock(ACTION_MENU_SELECT2) == 0) &&
-           (getkeydefstatlock(ACTION_MENU_SELECT3) == 0) &&
-           (bstatus == 0) &&
-           (clockspeed < oclockspeed+960))
     {
-        PollInputs();
-
-        bstatus = 0;
-        if (moustat == 0)
+        PL_LockTimer();
+        oclockspeed = clockspeed;
+        while ((getkeydefstatlock(ACTION_MENU) == 0) &&
+            (getkeydefstatlock(ACTION_MENU_CANCEL) == 0) &&
+            (getkeydefstatlock(ACTION_MENU_SELECT1) == 0) &&
+            (getkeydefstatlock(ACTION_MENU_SELECT2) == 0) &&
+            (getkeydefstatlock(ACTION_MENU_SELECT3) == 0) &&
+            (bstatus == 0) &&
+            (clockspeed < oclockspeed+960))
         {
-            bstatus=readmouse(NULL, NULL);
-        }
+            PollInputs();
+
+            bstatus = 0;
+            if (moustat == 0)
+            {
+                bstatus=readmouse(NULL, NULL);
+            }
             PL_UnlockTimer();
             PL_Delay(10);
             PL_LockTimer();
-    }
+        }
         PL_UnlockTimer();
+    }
 }
 
 void inittablesandsettings()
