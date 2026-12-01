@@ -44,7 +44,7 @@ icon_dest=$appdir/usr/share/icons
 
 mkdir -p $dest $icon_dest
 
-cp -a $dist_dir/libs/. $appdir/usr/lib/
+cp -a $dist_dir/lib/. $appdir/usr/lib/
 cp -a $icon_source $icon_dest/kens-labyrinth.png
 cp -a $dist_dir/ken $dist_dir/gamedata $dist_dir/ksmmidi.txt $icon_source $dest
 

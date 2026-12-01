@@ -2,13 +2,14 @@
 FROM --platform=$BUILDPLATFORM tonistiigi/xx AS xx
 
 # Builder stage with Ubuntu and required tools. Anything newer than Mantic (23.10) gets conflicting signed-by GPG issues.
+# Use oldest supported LTS release (currently 22.04). This ensures maximum compatibility.
 FROM --platform=$BUILDPLATFORM ubuntu:22.04 AS builder
 
 # Copy xx scripts to the build stage
 COPY --from=xx / /
 
 # Prepare apt and install basic tools
-RUN apt-get update && apt-get install -y clang lld cmake wget
+RUN apt-get update && apt-get install -y clang lld cmake patchelf wget
 
 # Export TARGETPLATFORM and other necessary ARGs
 ARG TARGETPLATFORM
@@ -49,8 +50,6 @@ RUN cd build && rm -rf * && \
     make && \
     make install
 
-RUN python3 tools/appimage/copy_deps.py /work/dist/linux/ken --cc xx-clang -L /work/sdl-build/lib --dest /work/dist/linux/libs
-
 # After make install (around line 29):
 # Create .deb package
 RUN cd build && \
@@ -60,6 +59,13 @@ RUN cd build && \
 # Prepare the final stage
 RUN cd /work && \
     mv dist/linux ken
+
+# Copy library dependencies
+RUN python3 tools/appimage/copy_deps.py /work/ken/ken --cc xx-clang -L /work/sdl-build/lib --dest /work/ken/lib
+
+# Patch RPATH on main binary and all dependencies
+RUN patchelf --set-rpath '$ORIGIN/lib' /work/ken/ken && \
+    patchelf --set-rpath '$ORIGIN' /work/ken/lib/*
 
 # Package the application
 RUN tar -czf kens-labyrinth-$(xx-info os)-$(xx-info arch)$(xx-info variant).tar.gz -C ken . && \
