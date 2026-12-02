@@ -917,7 +917,7 @@ static K_INT16 walkenloadgame(K_INT16 gamenum)
     unsigned char freq[18];
     int fil;
     size_t expect;
-    ssize_t numread;
+    int numread;
 
     if ((fil = opensaved(gamenum, 0)) == -1)
         return(-1);
@@ -1020,7 +1020,7 @@ static K_INT16 walkenloadgame(K_INT16 gamenum)
     return(0);
 
     truncated:
-    fatal_error("Error reading save game %d: expected %zu bytes, got %zd", gamenum, expect, numread);
+    fatal_error("Error reading save game %d: expected %zu bytes, got %d", gamenum, expect, numread);
     return -1;
 }
 

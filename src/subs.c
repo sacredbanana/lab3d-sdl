@@ -127,31 +127,31 @@ void ConvertPartialOverlay(int x, int y, int w, int h);
 #define SWAPBLOCK32 (void)a; (void)b
 #endif
 
-ssize_t check_io_result(ssize_t res) {
+int check_io_result(int res) {
     if (res < 0) {
         fatal_error("read failed: %s", strerror(errno));
     }
     return res;
 }
 
-ssize_t read_check(int fd, void *buf, size_t count) {
+int read_check(int fd, void *buf, size_t count) {
     return check_io_result(read(fd, buf, count));
 }
 
-ssize_t read_check_trunc(int fd, void *buf, size_t count) {
-    ssize_t res = read_check(fd, buf, count);
+int read_check_trunc(int fd, void *buf, size_t count) {
+    int res = read_check(fd, buf, count);
     if (res < count) {
-        fatal_error("read truncated: expected %zu bytes, got %zd", count, res);
+        fatal_error("read truncated: expected %zu bytes, got %d", count, res);
     }
     return res;
 }
 
-ssize_t write_check(int fd, const void *buf, size_t count) {
+int write_check(int fd, const void *buf, size_t count) {
     return check_io_result(write(fd, buf, count));
 }
 
-ssize_t readLE16(int fd, void *buf, size_t cnt) {
-    ssize_t r = read_check(fd, buf, cnt);
+int readLE16(int fd, void *buf, size_t cnt) {
+    int r = read_check(fd, buf, cnt);
     K_UINT16 *b = buf;
     int a;
 
@@ -159,8 +159,8 @@ ssize_t readLE16(int fd, void *buf, size_t cnt) {
     return r;
 }
 
-ssize_t readLE32(int fd, void *buf, size_t cnt) {
-    ssize_t r = read_check(fd, buf, cnt);
+int readLE32(int fd, void *buf, size_t cnt) {
+    int r = read_check(fd, buf, cnt);
     K_UINT32 *b=buf;
     int a;
 
@@ -168,8 +168,8 @@ ssize_t readLE32(int fd, void *buf, size_t cnt) {
     return r;
 }
 
-ssize_t writeLE16(int fd, void *buf, size_t cnt) {
-    ssize_t r;
+int writeLE16(int fd, void *buf, size_t cnt) {
+    int r;
     K_UINT16 *b = buf;
     int a;
 
@@ -180,8 +180,8 @@ ssize_t writeLE16(int fd, void *buf, size_t cnt) {
     return r;
 }
 
-ssize_t writeLE32(int fd, void *buf, size_t cnt) {
-    ssize_t r;
+int writeLE32(int fd, void *buf, size_t cnt) {
+    int r;
     K_UINT32 *b = buf;
     int a;
 
@@ -1562,7 +1562,7 @@ K_INT16 loadgame(K_INT16 gamenum)
     char filename[20];
     K_INT16 i;
     size_t expect;
-    ssize_t numread;
+    int numread;
     int fil;
 
     filename[0] = 'S', filename[1] = 'A', filename[2] = 'V';
@@ -1737,7 +1737,7 @@ K_INT16 loadgame(K_INT16 gamenum)
     return 0;
 
     truncated:
-    fatal_error("read truncated: expected %zu bytes, got %zd", expect, numread);
+    fatal_error("read truncated: expected %zu bytes, got %d", expect, numread);
     return -1;
 }
 

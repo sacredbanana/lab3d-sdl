@@ -2259,7 +2259,7 @@ K_INT16 oldloadgame(K_INT16 gamenum)
     K_INT16 i;
     int fil;
     size_t expect;
-    ssize_t numread;
+    int numread;
     unsigned char t;
 
     filename[0] = 'S', filename[1] = 'A', filename[2] = 'V';
@@ -2404,7 +2404,7 @@ K_INT16 oldloadgame(K_INT16 gamenum)
     return 0;
 
     truncated:
-    fatal_error("Error reading %s: expected %zu bytes, got %zd", filename, expect, numread);
+    fatal_error("Error reading %s: expected %zu bytes, got %d", filename, expect, numread);
     return -1;
 }
 
