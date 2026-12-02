@@ -1553,12 +1553,19 @@ pressakey();
     }
 }
 
+#define _CHECK_READ(func, fil, buf, count) expect = count; numread = func(fil, buf, expect); if (numread < expect) goto truncated
+#define CHECK_READ(fil, buf, count) _CHECK_READ(read_check, fil, buf, count)
+#define CHECK_READ_LE16(fil, buf, count) _CHECK_READ(readLE16, fil, buf, count)
+#define CHECK_READ_LE32(fil, buf, count) _CHECK_READ(readLE32, fil, buf, count)
+
 /* Load a saved game... */
 
 K_INT16 loadgame(K_INT16 gamenum)
 {
     char filename[20];
     K_INT16 i;
+    size_t expect;
+    ssize_t numread;
     int fil;
 
     filename[0] = 'S', filename[1] = 'A', filename[2] = 'V';
@@ -1577,9 +1584,9 @@ K_INT16 loadgame(K_INT16 gamenum)
             return -1;
     }
     musicoff();
-    read_check(fil, &hiscorenam[0], 16);
-    read_check(fil, &hiscorenamstat, 1);
-    readLE16(fil, &boardnum, 2);
+    CHECK_READ(fil, &hiscorenam[0], 16);
+    CHECK_READ(fil, &hiscorenamstat, 1);
+    CHECK_READ_LE16(fil, &boardnum, 2);
 
     if (boardnum >= numboards)
         quitgame = 2;
@@ -1591,95 +1598,95 @@ K_INT16 loadgame(K_INT16 gamenum)
     loadmusic(filename);
     musicon();
 
-    readLE32(fil, &scorecount, 4);
-    readLE32(fil, &scoreclock, 4);
+    CHECK_READ_LE32(fil, &scorecount, 4);
+    CHECK_READ_LE32(fil, &scoreclock, 4);
 
-    readLE16(fil, &board[0][0], 8192);
-    readLE16(fil, &skilevel, 2);
-    readLE16(fil, &life, 2);
-    readLE16(fil, &death, 2);
-    readLE16(fil, &lifevests, 2);
-    readLE16(fil, &lightnings, 2);
-    readLE16(fil, &firepowers[0], 6);
-    readLE16(fil, &bulchoose, 2);
-    readLE16(fil, &keys[0], 4);
-    readLE16(fil, &coins, 2);
-    readLE16(fil, &compass, 2);
-    readLE16(fil, &cheated, 2);
-    readLE16(fil, &animate2, 2);
-    readLE16(fil, &animate3, 2);
-    readLE16(fil, &animate4, 2);
-    readLE16(fil, &oscillate3, 2);
-    readLE16(fil, &oscillate5, 2);
-    readLE16(fil, &animate6, 2);
-    readLE16(fil, &animate7, 2);
-    readLE16(fil, &animate8, 2);
-    readLE16(fil, &animate10, 2);
-    readLE16(fil, &animate11, 2);
-    readLE16(fil, &animate15, 2);
-    readLE16(fil, &statusbar, 2);
-    readLE16(fil, &statusbargoal, 2);
-    readLE16(fil, &posx, 2);
-    readLE16(fil, &posy, 2);
-    readLE16(fil, &posz, 2);
-    readLE16(fil, &ang, 2);
-    readLE16(fil, &startx, 2);
-    readLE16(fil, &starty, 2);
-    readLE16(fil, &startang, 2);
-    readLE16(fil, &angvel, 2);
-    readLE16(fil, &vel, 2);
-    readLE16(fil, &mxvel, 2);
-    readLE16(fil, &myvel, 2);
-    readLE16(fil, &svel, 2);
-    readLE16(fil, &hvel, 2);
-    readLE16(fil, &oldposx, 2);
-    readLE16(fil, &oldposy, 2);
-    readLE16(fil, &bulnum, 2);
-    readLE16(fil, &bulang[0], bulnum<<1);
-    readLE16(fil, &bulkind[0], bulnum<<1);
-    readLE16(fil, &bulx[0], bulnum<<1);
-    readLE16(fil, &buly[0], bulnum<<1);
-    readLE32(fil, &bulstat[0], bulnum<<2);
-    readLE32(fil, &lastbulshoot, 4);
-    readLE16(fil, &mnum, 2);
-    readLE16(fil, &mposx[0], mnum<<1);
-    readLE16(fil, &mposy[0], mnum<<1);
-    readLE16(fil, &mgolx[0], mnum<<1);
-    readLE16(fil, &mgoly[0], mnum<<1);
-    readLE16(fil, &moldx[0], mnum<<1);
-    readLE16(fil, &moldy[0], mnum<<1);
-    readLE16(fil, &mstat[0], mnum<<1);
-    readLE16(fil, &mshock[0], mnum<<1);
-    read_check(fil, &mshot[0], mnum);
-    readLE16(fil, &doorx, 2);
-    readLE16(fil, &doory, 2);
-    readLE16(fil, &doorstat, 2);
-    read_check(fil, &numwarps, 1);
-    read_check(fil, &justwarped, 1);
-    read_check(fil, &xwarp[0], numwarps);
-    read_check(fil, &ywarp[0], numwarps);
-    readLE32(fil, &totalclock, 4);
+    CHECK_READ_LE16(fil, &board[0][0], 8192);
+    CHECK_READ_LE16(fil, &skilevel, 2);
+    CHECK_READ_LE16(fil, &life, 2);
+    CHECK_READ_LE16(fil, &death, 2);
+    CHECK_READ_LE16(fil, &lifevests, 2);
+    CHECK_READ_LE16(fil, &lightnings, 2);
+    CHECK_READ_LE16(fil, &firepowers[0], 6);
+    CHECK_READ_LE16(fil, &bulchoose, 2);
+    CHECK_READ_LE16(fil, &keys[0], 4);
+    CHECK_READ_LE16(fil, &coins, 2);
+    CHECK_READ_LE16(fil, &compass, 2);
+    CHECK_READ_LE16(fil, &cheated, 2);
+    CHECK_READ_LE16(fil, &animate2, 2);
+    CHECK_READ_LE16(fil, &animate3, 2);
+    CHECK_READ_LE16(fil, &animate4, 2);
+    CHECK_READ_LE16(fil, &oscillate3, 2);
+    CHECK_READ_LE16(fil, &oscillate5, 2);
+    CHECK_READ_LE16(fil, &animate6, 2);
+    CHECK_READ_LE16(fil, &animate7, 2);
+    CHECK_READ_LE16(fil, &animate8, 2);
+    CHECK_READ_LE16(fil, &animate10, 2);
+    CHECK_READ_LE16(fil, &animate11, 2);
+    CHECK_READ_LE16(fil, &animate15, 2);
+    CHECK_READ_LE16(fil, &statusbar, 2);
+    CHECK_READ_LE16(fil, &statusbargoal, 2);
+    CHECK_READ_LE16(fil, &posx, 2);
+    CHECK_READ_LE16(fil, &posy, 2);
+    CHECK_READ_LE16(fil, &posz, 2);
+    CHECK_READ_LE16(fil, &ang, 2);
+    CHECK_READ_LE16(fil, &startx, 2);
+    CHECK_READ_LE16(fil, &starty, 2);
+    CHECK_READ_LE16(fil, &startang, 2);
+    CHECK_READ_LE16(fil, &angvel, 2);
+    CHECK_READ_LE16(fil, &vel, 2);
+    CHECK_READ_LE16(fil, &mxvel, 2);
+    CHECK_READ_LE16(fil, &myvel, 2);
+    CHECK_READ_LE16(fil, &svel, 2);
+    CHECK_READ_LE16(fil, &hvel, 2);
+    CHECK_READ_LE16(fil, &oldposx, 2);
+    CHECK_READ_LE16(fil, &oldposy, 2);
+    CHECK_READ_LE16(fil, &bulnum, 2);
+    CHECK_READ_LE16(fil, &bulang[0], bulnum<<1);
+    CHECK_READ_LE16(fil, &bulkind[0], bulnum<<1);
+    CHECK_READ_LE16(fil, &bulx[0], bulnum<<1);
+    CHECK_READ_LE16(fil, &buly[0], bulnum<<1);
+    CHECK_READ_LE32(fil, &bulstat[0], bulnum<<2);
+    CHECK_READ_LE32(fil, &lastbulshoot, 4);
+    CHECK_READ_LE16(fil, &mnum, 2);
+    CHECK_READ_LE16(fil, &mposx[0], mnum<<1);
+    CHECK_READ_LE16(fil, &mposy[0], mnum<<1);
+    CHECK_READ_LE16(fil, &mgolx[0], mnum<<1);
+    CHECK_READ_LE16(fil, &mgoly[0], mnum<<1);
+    CHECK_READ_LE16(fil, &moldx[0], mnum<<1);
+    CHECK_READ_LE16(fil, &moldy[0], mnum<<1);
+    CHECK_READ_LE16(fil, &mstat[0], mnum<<1);
+    CHECK_READ_LE16(fil, &mshock[0], mnum<<1);
+    CHECK_READ(fil, &mshot[0], mnum);
+    CHECK_READ_LE16(fil, &doorx, 2);
+    CHECK_READ_LE16(fil, &doory, 2);
+    CHECK_READ_LE16(fil, &doorstat, 2);
+    CHECK_READ(fil, &numwarps, 1);
+    CHECK_READ(fil, &justwarped, 1);
+    CHECK_READ(fil, &xwarp[0], numwarps);
+    CHECK_READ(fil, &ywarp[0], numwarps);
+    CHECK_READ_LE32(fil, &totalclock, 4);
     ototclock = totalclock;
-    readLE32(fil, &purpletime, 4);
-    readLE32(fil, &greentime, 4);
-    readLE32(fil, &capetime[0], 8);
-    readLE32(fil, &musicstatus, 4);
-    readLE16(fil, (K_INT16 *)(&clockspeed), 2); /* volatile warning here. */
-    readLE32(fil, &count, 4);
-    readLE32(fil, &countstop, 4);
-    readLE16(fil, &nownote, 2);
-    readLE16(fil, &i, 2);
-    readLE32(fil, &chanage, 18<<2);
-    read_check(fil, &chanfreq, 18);
-    readLE16(fil, &midiinst, 2);
-    readLE16(fil, &mute, 2);
-    read_check(fil, &namrememberstat, 1);
-    readLE16(fil, &fadewarpval, 2);
-    readLE16(fil, &fadehurtval, 2);
-    readLE16(fil, &slottime, 2);
-    readLE16(fil, &slotpos[0], 6);
-    readLE16(fil, &owecoins, 2);
-    readLE16(fil, &owecoinwait, 2);
+    CHECK_READ_LE32(fil, &purpletime, 4);
+    CHECK_READ_LE32(fil, &greentime, 4);
+    CHECK_READ_LE32(fil, &capetime[0], 8);
+    CHECK_READ_LE32(fil, &musicstatus, 4);
+    CHECK_READ_LE16(fil, (K_INT16 *)(&clockspeed), 2); /* volatile warning here. */
+    CHECK_READ_LE32(fil, &count, 4);
+    CHECK_READ_LE32(fil, &countstop, 4);
+    CHECK_READ_LE16(fil, &nownote, 2);
+    CHECK_READ_LE16(fil, &i, 2);
+    CHECK_READ_LE32(fil, &chanage, 18<<2);
+    CHECK_READ(fil, &chanfreq, 18);
+    CHECK_READ_LE16(fil, &midiinst, 2);
+    CHECK_READ_LE16(fil, &mute, 2);
+    CHECK_READ(fil, &namrememberstat, 1);
+    CHECK_READ_LE16(fil, &fadewarpval, 2);
+    CHECK_READ_LE16(fil, &fadehurtval, 2);
+    CHECK_READ_LE16(fil, &slottime, 2);
+    CHECK_READ_LE16(fil, &slotpos[0], 6);
+    CHECK_READ_LE16(fil, &owecoins, 2);
+    CHECK_READ_LE16(fil, &owecoinwait, 2);
     close(fil);
 
     bossmonster = 0;
@@ -1731,6 +1738,10 @@ K_INT16 loadgame(K_INT16 gamenum)
     if (compass>0) showcompass(ang);
     fade(63);
     return 0;
+
+    truncated:
+    fatal_error("read truncated: expected %zu bytes, got %zd", expect, numread);
+    return -1;
 }
 
 /* Save game... */
