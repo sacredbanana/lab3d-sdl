@@ -107,7 +107,7 @@ int get_pckey(PL_Keycode key) {
 void seqbuf_dump ()
 {
     if (_seqbufptr)
-        if (write (sequencerdevice, _seqbuf, _seqbufptr) == -1)
+        if (write(sequencerdevice, _seqbuf, _seqbufptr) == -1)
         {
             fatal_error("write /dev/sequencer failed.");
         }
@@ -122,17 +122,45 @@ void ConvertPartialOverlay(int x, int y, int w, int h);
 #if PL_BYTEORDER != PL_LIL_ENDIAN
 #define SWAPBLOCK16 for(a=0;a<(cnt>>1);a++) *(b+a)=PL_Swap16(*(b+a));
 #define SWAPBLOCK32 for(a=0;a<(cnt>>2);a++) *(b+a)=PL_Swap32(*(b+a));
+#else
+#define SWAPBLOCK16 (void)a; (void)b
+#define SWAPBLOCK32 (void)a; (void)b
+#endif
+
+ssize_t check_io_result(ssize_t res) {
+    if (res < 0) {
+        fatal_error("read failed: %s", strerror(errno));
+    }
+    return res;
+}
+
+ssize_t read_check(int fd, void *buf, size_t count) {
+    return check_io_result(read(fd, buf, count));
+}
+
+ssize_t read_check_trunc(int fd, void *buf, size_t count) {
+    ssize_t res = read_check(fd, buf, count);
+    if (res < count) {
+        fatal_error("read truncated: expected %zu bytes, got %zd", count, res);
+    }
+    return res;
+}
+
+ssize_t write_check(int fd, const void *buf, size_t count) {
+    return check_io_result(write(fd, buf, count));
+}
 
 ssize_t readLE16(int fd, void *buf, size_t cnt) {
-    ssize_t r=read(fd, buf, cnt);
-    K_UINT16 *b=buf;
+    ssize_t r = read_check(fd, buf, cnt);
+    K_UINT16 *b = buf;
     int a;
 
     SWAPBLOCK16;
     return r;
 }
+
 ssize_t readLE32(int fd, void *buf, size_t cnt) {
-    ssize_t r=read(fd, buf, cnt);
+    ssize_t r = read_check(fd, buf, cnt);
     K_UINT32 *b=buf;
     int a;
 
@@ -142,26 +170,26 @@ ssize_t readLE32(int fd, void *buf, size_t cnt) {
 
 ssize_t writeLE16(int fd, void *buf, size_t cnt) {
     ssize_t r;
-    K_UINT16 *b=buf;
+    K_UINT16 *b = buf;
     int a;
 
     SWAPBLOCK16;
-    r=write(fd, buf, cnt);
+    r = write_check(fd, buf, cnt);
     SWAPBLOCK16;
 
     return r;
 }
+
 ssize_t writeLE32(int fd, void *buf, size_t cnt) {
     ssize_t r;
-    K_UINT32 *b=buf;
+    K_UINT32 *b = buf;
     int a;
 
     SWAPBLOCK32;
-    r=write(fd, buf, cnt);
+    r = write_check(fd, buf, cnt);
     SWAPBLOCK32;
     return r;
 }
-#endif
 
 K_INT32 readlong(unsigned char *t) {
     return((*t)|((*(t+1))<<8)|((*(t+2))<<16)|((*(t+3))<<24));
@@ -316,7 +344,7 @@ void loadboard()
     if (lab3dversion == KENS_LABYRINTH_1_0 || lab3dversion == KENS_LABYRINTH_1_1) {
         if ((fil = fileio_open("boards.dat", O_RDONLY|O_BINARY, 0, FIO_ASSET | FIO_ALTCASE)) != -1) {
             lseek(fil, ((long)boardnum)<<13, SEEK_SET);
-            read(fil, &board[0], 8192);
+            read_check(fil, &board[0], 8192);
             close(fil);
             numwarps=0;
             justwarped=0;
@@ -348,7 +376,7 @@ void loadboard()
 
                 compleng = boleng[(boardnum<<1)+i];
                 readLE16(fil, &strtot, 2);
-                read(fil, &tempbuf[0], compleng);
+                read_check(fil, &tempbuf[0], compleng);
 
                 if (strtot > 0)
                 {
@@ -603,8 +631,8 @@ void loadtables()
         readLE32(fil, &sintable[0], 8192);
         readLE32(fil, &tantable[0], 4096);
         readLE16(fil, &radarang[0], 720);
-/*	read(fil, &option[0], numoptions);
-        read(fil, &keydefs[0], numkeys);
+/*	read_check(fil, &option[0], numoptions);
+        read_check(fil, &keydefs[0], numkeys);
         readLE16(fil, &joyx1, 2);
         readLE16(fil, &joyy1, 2);
         readLE16(fil, &joyx2, 2);
@@ -1233,7 +1261,7 @@ void loadwalls(int replace, int showprogress)
     {
         bmpkind[0] = 0;
         wallheader[0] = 8;
-        read(fil, &wallheader[1], rnumwalls);
+        read_check(fil, &wallheader[1], rnumwalls);
         if (lab3dversion == KENS_LABYRINTH_2_0 || lab3dversion == KENS_LABYRINTH_2_1)
             readLE16(fil, &tileng[0], numwalls*2);
         tioffs[0] = (long)(numwalls+numwalls+numwalls);
@@ -1264,7 +1292,7 @@ void loadwalls(int replace, int showprogress)
                 readLE16(fil, &compleng, 2);
             else
                 compleng = tileng[i];
-            read(fil, &tempbuf[0], compleng);
+            read_check(fil, &tempbuf[0], compleng);
 
             walsegg = walseg[i];
 
@@ -1549,8 +1577,8 @@ K_INT16 loadgame(K_INT16 gamenum)
             return -1;
     }
     musicoff();
-    read(fil, &hiscorenam[0], 16);
-    read(fil, &hiscorenamstat, 1);
+    read_check(fil, &hiscorenam[0], 16);
+    read_check(fil, &hiscorenamstat, 1);
     readLE16(fil, &boardnum, 2);
 
     if (boardnum >= numboards)
@@ -1622,14 +1650,14 @@ K_INT16 loadgame(K_INT16 gamenum)
     readLE16(fil, &moldy[0], mnum<<1);
     readLE16(fil, &mstat[0], mnum<<1);
     readLE16(fil, &mshock[0], mnum<<1);
-    read(fil, &mshot[0], mnum);
+    read_check(fil, &mshot[0], mnum);
     readLE16(fil, &doorx, 2);
     readLE16(fil, &doory, 2);
     readLE16(fil, &doorstat, 2);
-    read(fil, &numwarps, 1);
-    read(fil, &justwarped, 1);
-    read(fil, &xwarp[0], numwarps);
-    read(fil, &ywarp[0], numwarps);
+    read_check(fil, &numwarps, 1);
+    read_check(fil, &justwarped, 1);
+    read_check(fil, &xwarp[0], numwarps);
+    read_check(fil, &ywarp[0], numwarps);
     readLE32(fil, &totalclock, 4);
     ototclock = totalclock;
     readLE32(fil, &purpletime, 4);
@@ -1642,10 +1670,10 @@ K_INT16 loadgame(K_INT16 gamenum)
     readLE16(fil, &nownote, 2);
     readLE16(fil, &i, 2);
     readLE32(fil, &chanage, 18<<2);
-    read(fil, &chanfreq, 18);
+    read_check(fil, &chanfreq, 18);
     readLE16(fil, &midiinst, 2);
     readLE16(fil, &mute, 2);
-    read(fil, &namrememberstat, 1);
+    read_check(fil, &namrememberstat, 1);
     readLE16(fil, &fadewarpval, 2);
     readLE16(fil, &fadehurtval, 2);
     readLE16(fil, &slottime, 2);
@@ -1722,8 +1750,8 @@ K_INT16 savegame(K_INT16 gamenum)
                         S_IWRITE|S_IREAD|S_IRGRP|S_IROTH, FIO_USER))==-1) {
         return(-1);
     }
-    write(fil, &hiscorenam[0], 16);
-    write(fil, &hiscorenamstat, 1);
+    write_check(fil, &hiscorenam[0], 16);
+    write_check(fil, &hiscorenamstat, 1);
     writeLE16(fil, &boardnum, 2);
     writeLE32(fil, &scorecount, 4);
     writeLE32(fil, &scoreclock, 4);
@@ -1793,14 +1821,14 @@ K_INT16 savegame(K_INT16 gamenum)
     writeLE16(fil, &moldy[0], mnum<<1);
     writeLE16(fil, &mstat[0], mnum<<1);
     writeLE16(fil, &mshock[0], mnum<<1);
-    write(fil, &mshot[0], mnum);
+    write_check(fil, &mshot[0], mnum);
     writeLE16(fil, &doorx, 2);
     writeLE16(fil, &doory, 2);
     writeLE16(fil, &doorstat, 2);
-    write(fil, &numwarps, 1);
-    write(fil, &justwarped, 1);
-    write(fil, &xwarp[0], numwarps);
-    write(fil, &ywarp[0], numwarps);
+    write_check(fil, &numwarps, 1);
+    write_check(fil, &justwarped, 1);
+    write_check(fil, &xwarp[0], numwarps);
+    write_check(fil, &ywarp[0], numwarps);
     writeLE32(fil, &totalclock, 4);
     writeLE32(fil, &purpletime, 4);
     writeLE32(fil, &greentime, 4);
@@ -1812,10 +1840,10 @@ K_INT16 savegame(K_INT16 gamenum)
     writeLE16(fil, &nownote, 2);
     writeLE16(fil, &musicsource, 2);
     writeLE32(fil, &chanage, 18<<2);
-    write(fil, &chanfreq, 18);
+    write_check(fil, &chanfreq, 18);
     writeLE16(fil, &midiinst, 2);
     writeLE16(fil, &mute, 2);
-    write(fil, &namrememberstat, 1);
+    write_check(fil, &namrememberstat, 1);
     writeLE16(fil, &fadewarpval, 2);
     writeLE16(fil, &fadehurtval, 2);
     writeLE16(fil, &slottime, 2);
@@ -2349,7 +2377,7 @@ static int opensong(char *filename)
     j = 1;
     while ((j == 1) && (i < numfiles))
     {
-        read(infile, &buffer[0], 12);
+        read_check(infile, &buffer[0], 12);
         j = 0;
         k = 0;
         while ((filename[k] != 0) && (k < 8))
@@ -2418,7 +2446,7 @@ K_INT16 loadmusic(char *filename)
                 return(-1);
             for(i=0;i<256;i++)
             {
-                read(infile, &buffer, 33);
+                read_check(infile, &buffer, 33);
                 for(j=0;j<11;j++)
                     inst[i][j] = buffer[j+20];
             }
@@ -2436,11 +2464,11 @@ K_INT16 loadmusic(char *filename)
     }
     if ((infile = opensong(filename)) == -1)
         return(-1);
-    read(infile, &trinst[0], 16);
-    read(infile, &trquant[0], 16);
-    read(infile, &trchan[0], 16);
-    read(infile, &trprio[0], 16);
-    read(infile, &trvol[0], 16);
+    read_check(infile, &trinst[0], 16);
+    read_check(infile, &trquant[0], 16);
+    read_check(infile, &trchan[0], 16);
+    read_check(infile, &trprio[0], 16);
+    read_check(infile, &trvol[0], 16);
     readLE16(infile, &numnotes, 2);
     readLE32(infile, note, numnotes*4);
     close(infile);
@@ -3416,7 +3444,7 @@ K_INT16 kgif(K_INT16 filenum)
         lseek(fil, giflen1+giflen2, SEEK_SET);
 
     gifdatacnt = 0;
-    read(fil, &tempbuf[0], (unsigned)gifbuflen);
+    read_check(fil, &tempbuf[0], (unsigned)gifbuflen);
     for(j=0;j<13;j++)
         header[j] = tempbuf[j+gifdatacnt];
     gifdatacnt += 13;
@@ -3531,7 +3559,7 @@ K_INT16 kgif(K_INT16 filenum)
                            tempbuf+gifdatacnt,
                            (k+1)&~1);
 
-                    read(fil, &tempbuf[0],
+                    read_check(fil, &tempbuf[0],
                          (unsigned)gifbuflen);
                     memcpy(((unsigned char *)lincalc)+i+k,
                            tempbuf,
@@ -3659,7 +3687,7 @@ K_INT16 loadstory(K_INT16 boardnume)
         return(-1);
     readLE16(fil, &storyoffs[0], 256);
     lseek(fil, (long)(storyoffs[boardnume+34]), SEEK_SET);
-    read(fil, &storybuf[0], 4096);
+    read_check(fil, &storybuf[0], 4096);
 
     close(fil);
     return 0;
@@ -4011,7 +4039,7 @@ void hiscorecheck()
 
     wipeoverlay(0, 0, 361, statusbaryoffset);
     lseek(fil, (long)(boardnum<<7), SEEK_SET);
-    read(fil, &tempbuf[0], 128);
+    read_check(fil, &tempbuf[0], 128);
     for(i=0;i<8;i++)
     {
 //	hiscore[i]=*((K_INT32 *)(&tempbuf[i*16+12]));
@@ -4194,7 +4222,7 @@ void hiscorecheck()
             setuptextbuf(scorecount);
             textprint(215, 145+1, lab3dversion == KENS_LABYRINTH_1_0 || lab3dversion == KENS_LABYRINTH_1_1 ? 33 : (char)35);
             if (lseek(fil, (long)(boardnum<<7), SEEK_SET) == -1 ||
-                write(fil, &tempbuf[0], 128) != 128) {
+                write_check(fil, &tempbuf[0], 128) != 128) {
                 fprintf(stderr, "Could not update high-score file: %s\n",
                         strerror(errno));
             }
@@ -4495,8 +4523,8 @@ void screencapture()
         file=fileio_open(filename, O_CREAT|O_WRONLY|O_BINARY,
                         S_IREAD|S_IWRITE|S_IRGRP|S_IROTH, FIO_USER);
         if (file!=-1) {
-            if (write(file, BMPHeader, 54)==54) {
-                if (write(file, screen, size-54)==size-54) {
+            if (write_check(file, BMPHeader, 54)==54) {
+                if (write_check(file, screen, size-54)==size-54) {
                     if (close(file)!=-1)
                         success=1;
                 }
@@ -5403,7 +5431,7 @@ K_INT16 loadsavegamemenu()
             if ((fil = fileio_open(filename, O_RDONLY | O_BINARY, 0, FIO_USER | FIO_ASSET | FIO_ALTCASE)) != -1)
             {
                 gamexist[j] = 1;
-                read(fil, &gamehead[j][0], 27);
+                read_check(fil, &gamehead[j][0], 27);
                 close(fil);
             }
             else {

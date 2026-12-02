@@ -2273,7 +2273,7 @@ K_INT16 oldloadgame(K_INT16 gamenum)
             return(-1);
     }
     readLE16(fil,&board[0][0],8192);
-    read(fil,&mboard[0][0],4096);
+    read_check(fil,&mboard[0][0],4096);
     readLE16(fil,&boardnum,2);
     readLE16(fil,&life,2);
     readLE16(fil,&death,2);
@@ -2326,18 +2326,18 @@ K_INT16 oldloadgame(K_INT16 gamenum)
     readLE16(fil,&moldx[0],mnum<<1);
     readLE16(fil,&moldy[0],mnum<<1);
     for(i=0;i<mnum;i++) {
-        read(fil,&t,1);
+        read_check(fil,&t,1);
         mstat[i]=t;
     }
     readLE16(fil,&mshock[0],mnum<<1);
-    read(fil,&mshot[0],mnum);
+    read_check(fil,&mshot[0],mnum);
     readLE16(fil,&doorx,2);
     readLE16(fil,&doory,2);
     readLE16(fil,&doorstat,2);
-    read(fil,&numwarps,1);
-    read(fil,&justwarped,1);
-    read(fil,&xwarp[0],numwarps);
-    read(fil,&ywarp[0],numwarps);
+    read_check(fil,&numwarps,1);
+    read_check(fil,&justwarped,1);
+    read_check(fil,&xwarp[0],numwarps);
+    read_check(fil,&ywarp[0],numwarps);
     readLE32(fil,&totalclock,4);
     readLE32(fil,&scoreclock,4);
     readLE32(fil,&scorecount,4);
@@ -2345,8 +2345,8 @@ K_INT16 oldloadgame(K_INT16 gamenum)
     readLE32(fil,&purpletime,4);
     readLE32(fil,&greentime,4);
     readLE32(fil,&capetime[0],8);
-    read(fil,&hiscorenam[0],16);
-    read(fil,&hiscorenamstat,1);
+    read_check(fil,&hiscorenam[0],16);
+    read_check(fil,&hiscorenamstat,1);
     musicoff();
     readLE32(fil,&musicstatus,4);
     if (musicstatus != 0)
@@ -2363,7 +2363,7 @@ K_INT16 oldloadgame(K_INT16 gamenum)
     readLE32(fil,&countstop,4);
     readLE16(fil,&nownote,2);
     readLE32(fil,&chanage,18<<2);
-    read(fil,&chanfreq,18);
+    read_check(fil,&chanfreq,18);
     close(fil);
     for(i=0;i<4096;i++)
         walseg[79][i]=*(((K_INT16 *)board)+i)&255;
@@ -2418,7 +2418,7 @@ K_INT16 oldsavegame(K_INT16 gamenum)
                        S_IWRITE|S_IREAD|S_IRGRP|S_IROTH, FIO_USER))==-1)
         return(-1);
     writeLE16(fil,&board[0][0],8192);
-    write(fil,&mboard[0][0],4096);
+    write_check(fil,&mboard[0][0],4096);
     writeLE16(fil,&boardnum,2);
     writeLE16(fil,&life,2);
     writeLE16(fil,&death,2);
@@ -2472,32 +2472,32 @@ K_INT16 oldsavegame(K_INT16 gamenum)
     writeLE16(fil,&moldy[0],mnum<<1);
     for(i=0;i<mnum;i++) {
         t=mstat[i];
-        write(fil,&t,1);
+        write_check(fil,&t,1);
     }
     writeLE16(fil,&mshock[0],mnum<<1);
-    write(fil,&mshot[0],mnum);
+    write_check(fil,&mshot[0],mnum);
     writeLE16(fil,&doorx,2);
     writeLE16(fil,&doory,2);
     writeLE16(fil,&doorstat,2);
-    write(fil,&numwarps,1);
-    write(fil,&justwarped,1);
-    write(fil,&xwarp[0],numwarps);
-    write(fil,&ywarp[0],numwarps);
+    write_check(fil,&numwarps,1);
+    write_check(fil,&justwarped,1);
+    write_check(fil,&xwarp[0],numwarps);
+    write_check(fil,&ywarp[0],numwarps);
     writeLE32(fil,&totalclock,4);
     writeLE32(fil,&scoreclock,4);
     writeLE32(fil,&scorecount,4);
     writeLE32(fil,&purpletime,4);
     writeLE32(fil,&greentime,4);
     writeLE32(fil,&capetime[0],8);
-    write(fil,&hiscorenam[0],16);
-    write(fil,&hiscorenamstat,1);
+    write_check(fil,&hiscorenam[0],16);
+    write_check(fil,&hiscorenamstat,1);
     writeLE32(fil,(void *)&musicstatus,4);
     writeLE16(fil,(K_INT16 *)(&clockspeed),2);
     writeLE32(fil,&count,4);
     writeLE32(fil,&countstop,4);
     writeLE16(fil,&nownote,2);
     writeLE32(fil,&chanage,18<<2);
-    write(fil,&chanfreq,18);
+    write_check(fil,&chanfreq,18);
     close(fil);
     ksay(16);
     return 0;
@@ -2977,7 +2977,7 @@ K_INT16 oldloadstory()
         return(-1);
     readLE16(fil,&storyoffs[0],256);
     lseek(fil,(long)(storyoffs[boardnum+1]),SEEK_SET);
-    read(fil,&tempbuf[0],4096);
+    read_check(fil,&tempbuf[0],4096);
     k = pageoffset;
     pageoffset = lastpageoffset;
     i = 0;

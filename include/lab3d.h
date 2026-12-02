@@ -937,17 +937,21 @@ EXTERN int keyspressed[128];
 EXTERN int musicvolume, soundvolume;
 EXTERN int channels;
 K_INT16 ksaystereo(K_UINT16 filenum, K_UINT16 x, K_UINT16 y);
-#if PL_BYTEORDER == PL_LIL_ENDIAN
-#define readLE16 read
-#define readLE32 read
-#define writeLE16 write
-#define writeLE32 write
-#else
+
+// Read from file descriptor, checking for errors. If an error occurs, it calls fatal_error. Returns the number of bytes read, or 0 on EOF.
+ssize_t read_check(int fd, void *buf, size_t count);
+
+// Read from file descriptor, ensuring that the requested number of bytes is read.
+// If EOF is reached before reading the requested number of bytes, it calls fatal_error.
+ssize_t read_check_trunc(int fd, void *buf, size_t count);
+
+// Write to file descriptor, checking for errors. If an error occurs, it calls fatal_error.
+ssize_t write_check(int fd, const void *buf, size_t count);
+
 ssize_t readLE16(int fd, void* buf, size_t count);
 ssize_t readLE32(int fd, void* buf, size_t count);
 ssize_t writeLE16(int fd, void* buf, size_t count);
 ssize_t writeLE32(int fd, void* buf, size_t count);
-#endif
 K_INT32 readlong(unsigned char* t);
 void writelong(unsigned char* t, K_INT32 v);
 K_UINT16 readshort(unsigned char* t);

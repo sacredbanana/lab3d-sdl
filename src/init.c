@@ -332,7 +332,7 @@ static unsigned char *loadsoundfile(long *size)
 
         data = malloc(sndsize);
         if (data) {
-            res = read(i, data, sndsize);
+            res = read_check(i, data, sndsize);
             if (res < sndsize) {
                 fatal_error("Failed to read sounds.kzp");
             }

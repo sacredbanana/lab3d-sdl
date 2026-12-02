@@ -520,7 +520,7 @@ void PL_MidiClose(void) {
 void PL_MidiWrite(const unsigned char *data, int len) {
 #ifdef USE_OSS
     if (sequencerdevice >= 0)
-        write(sequencerdevice, data, len);
+        write_check(sequencerdevice, data, len);
 #else
     (void)data; (void)len;
 #endif
