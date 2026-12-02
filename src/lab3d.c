@@ -392,8 +392,8 @@ static void print_help() {
     printf(" -nouserdir               Store save files and settings alongside user data.\n");
     printf(" -1.0, -1.1, -2.0,\n");
     printf("   -2.1, -walken          Skip launcher and load specified version directly\n");
-    printf(" -res <w> <h> <virtual w> <virtual h>\n");
-    printf("                          Set screen resolution.  Default: 800 600 360 240\n");
+    printf(" -res <w> <h>             Override window resolution.\n");
+    printf(" -vres <w> <h>            Override virtual resolution.\n");
     printf(" -asp <aspw> <asph>       Aspect ratio correction.  Default: 1.0 1.0\n");
     printf(" -win                     Start in window mode.\n");
     printf(" -fullscreen              Start in fullscreen mode.\n");
@@ -515,19 +515,26 @@ int main(int argc,char **argv)
             }
 
             ARG("-res") {
-                CHECK_NARGS(4);
-                screenwidth = atoi(argv[++i]);
-                screenheight = atoi(argv[++i]);
-                virtualscreenwidth = atof(argv[++i]);
-                virtualscreenheight = atof(argv[++i]);
+                CHECK_NARGS(2);
+                int width = atoi(argv[++i]);
+                int height = atoi(argv[++i]);
 
-                if ((screenwidth<=0)||(screenheight<=0)) {
-                    fprintf(stderr,"Invalid screen resolution; using default.\n");
-                    screenwidth=800; screenheight=600;
+                if ((width<=0) ||( height<=0)) {
+                    fprintf(stderr,"Invalid screen resolution; not overriding.\n");
+                } else {
+                    set_window_resolution_override(width, height);
                 }
-                if ((virtualscreenwidth<320.0)||(virtualscreenheight<200.0)) {
-                    fprintf(stderr,"Invalid 2D resolution; using default.\n");
-                    virtualscreenwidth=360; virtualscreenheight=240;
+            }
+
+            ARG("-vres") {
+                CHECK_NARGS(2);
+                float width = (float)atof(argv[++i]);
+                float height = (float)atof(argv[++i]);
+
+                if ((width<320.0f)||(height<200.0f)) {
+                    fprintf(stderr,"Invalid 2D resolution; not overriding.\n");
+                } else {
+                    set_virtual_resolution_override(width, height);
                 }
             }
 

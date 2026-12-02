@@ -888,6 +888,8 @@ unsigned char readmouse(int* x, int* y);
 void quit();
 void loadsettings();
 void savesettings();
+void set_window_resolution_override(int width, int height);
+void set_virtual_resolution_override(float width, float height);
 void configure();
 void configure_screen_size();
 void reset_dsp();

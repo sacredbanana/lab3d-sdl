@@ -318,6 +318,9 @@ static int inputdevice=1, window_width=640, window_height=480, filtering_selecti
 static int music=1,sound=1,fullscr=1,cheat=0,channel=1,musicchannel=1;
 static int soundblock=0, timing=0, texturedepth=1, scaling=2;
 static int setup_ingame=0;
+static int window_resolution_override=0, resolution_override_width, resolution_override_height;
+static int virtual_resolution_override=0;
+static float virtual_resolution_override_width, virtual_resolution_override_height;
 
 static char *keynames[ACTION_LAST]={
     "Move FORWARD",
@@ -1554,11 +1557,27 @@ void setupmenu(int ingame) {
     drawStackTopIndex--;
 }
 
+void set_window_resolution_override(int width, int height) {
+    window_resolution_override = 1;
+    resolution_override_width = width;
+    resolution_override_height = height;
+}
+
+void set_virtual_resolution_override(float width, float height) {
+    virtual_resolution_override = 1;
+    virtual_resolution_override_width = width;
+    virtual_resolution_override_height = height;
+}
+
 void configure(void) {
     window_in_focus = 1;
 
     screenwidth = window_width;
     screenheight = window_height;
+    if (window_resolution_override) {
+        screenwidth = resolution_override_width;
+        screenheight = resolution_override_height;
+    }
     fullscreen = fullscr;
 
     switch (filtering_selection) {
@@ -1652,6 +1671,10 @@ void configure_screen_size(void) {
     /* The view's size and shape come from the screen mode the player chose,
        which the display module works out when it opens the screen. */
     amiga_apply_view();
+    if (virtual_resolution_override) {
+        virtualscreenwidth = virtual_resolution_override_width;
+        virtualscreenheight = virtual_resolution_override_height;
+    }
     return;
 #endif
 
@@ -1693,6 +1716,11 @@ void configure_screen_size(void) {
                 virtualscreenwidth=360;
                 virtualscreenheight=240.0*asph;
     	    }
+    }
+
+    if (virtual_resolution_override) {
+        virtualscreenwidth = virtual_resolution_override_width;
+        virtualscreenheight = virtual_resolution_override_height;
     }
 }
 
