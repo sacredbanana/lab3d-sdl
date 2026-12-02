@@ -246,9 +246,13 @@ int demofile_advance(demofile_t* d, int dir) {
 }
 
 void demofile_update_vars(demofile_t* d) {
-    int j;
+    int i, j;
     unsigned char *cdata;
     vartrack_t* ct;
+
+#if PL_BYTEORDER == PL_LIL_ENDIAN
+    (void)i;
+#endif
 
     for (j = 0, ct = d->vars; j < d->nvars; j++, ct++) {
         cdata = d->cur_data + ct->pos;
