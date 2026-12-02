@@ -598,7 +598,10 @@ void resetaudio()
 #ifdef PLATFORM_AMIGA
     modmusic_free();
 #endif
-    musicoff();
+    int music_playing = musicstatus;
+    if (music_playing) {
+        musicoff();
+    }
     configure();
     if (SoundFile) {
         free(SoundFile);
@@ -610,6 +613,8 @@ void resetaudio()
     }
     PL_MidiClose();
     initaudio();
-    loadmusic(lastPlayedMusicFile);
-    musicon();
+    if (music_playing) {
+        loadmusic(lastPlayedMusicFile);
+        musicon();
+    }
 }

@@ -2376,7 +2376,7 @@ K_INT16 loadmusic(char *filename)
     int infile;
     K_INT16 i, j;
 
-    if (filename != lastPlayedMusicFile)
+    if (strcmp(filename, lastPlayedMusicFile) != 0)
         sprintf(lastPlayedMusicFile, "%s", filename);
 
     FILE *file;
