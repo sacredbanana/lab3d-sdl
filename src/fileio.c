@@ -122,22 +122,31 @@ static int is_directory(const char* path)
     return S_ISDIR(status.st_mode);
 }
 
+// Returns the separator to put between `base` and the rest of a path: "/" normally, but
+// nothing if `base` is empty or already ends in a separator. On AmigaOS, nothing is
+// added after a volume or assign name either ("PROGDIR:" or "Work:"), because a "/"
+// right after the colon means the parent directory there.
+static const char* path_separator_after(const char* base)
+{
+    size_t len = strlen(base);
+    if (len == 0 || is_dir_separator(base[len - 1]))
+        return "";
+#ifdef PLATFORM_AMIGA
+    if (base[len - 1] == ':')
+        return "";
+#endif
+    return "/";
+}
+
 static char* path_join(const char* str1, const char* str2)
 {
-    int len1 = strlen(str1);
-    int len2 = strlen(str2);
-    int add_slash = !is_dir_separator(str1[len1 - 1]);
-    int rtn_len = len1 + len2 + add_slash;
-    char* newstr = malloc(rtn_len);
+    const char* sep = path_separator_after(str1);
+    size_t rtn_len = strlen(str1) + strlen(sep) + strlen(str2);
+    char* newstr = malloc(rtn_len + 1);
     if (!newstr) {
         return NULL;
     }
-    memcpy(newstr, str1, len1);
-    if (add_slash) {
-        newstr[len1] = '/';
-    }
-    memcpy(newstr + len1 + add_slash, str2, len2);
-    newstr[rtn_len] = 0;
+    snprintf(newstr, rtn_len + 1, "%s%s%s", str1, sep, str2);
     return newstr;
 }
 
@@ -265,8 +274,9 @@ static open_result_t try_open_file(open_context_t* context, const char* base, co
 {
     int length = snprintf(
         context->path_buffer, context->path_buffer_size,
-        "%s/%s%s%s%s",
+        "%s%s%s%s%s%s",
         base,
+        path_separator_after(base),
         gamedata_part,
         version,
         (*version ? "/" : ""),

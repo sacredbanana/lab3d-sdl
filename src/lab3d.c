@@ -642,8 +642,11 @@ int main(int argc,char **argv)
         }
         fileio_init(exedir, basedir, userdir);
         SDL_free(exedir);
+#elif defined(PLATFORM_AMIGA)
+        // PROGDIR: is the directory the executable was started from, whether from
+        // Workbench or the Shell. AmigaDOS has no "." for the current directory.
+        fileio_init("PROGDIR:", basedir, userdir);
 #else
-        // Not quite sure how to do this for Amiga yet
         fileio_init(".", basedir, userdir);
 #endif
 
