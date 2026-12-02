@@ -15,8 +15,6 @@ RUN apt-get update && apt-get install -y clang lld cmake patchelf wget
 ARG TARGETPLATFORM
 
 # Set up environment for cross-building
-WORKDIR /work
-
 # Update and install dependencies with architecture considerations
 RUN xx-apt-get install -y libstdc++-11-dev libglu1-mesa libglu1-mesa-dev libsdl2-2.0-0 libsdl2-image-2.0-0 libsdl2-image-dev
 
@@ -27,26 +25,30 @@ RUN xx-apt-get install -y libstdc++-11-dev libglu1-mesa libglu1-mesa-dev libsdl2
 # This lets us package a lot fewer dependencies.
 #
 
-RUN mkdir -p /work/sdl-build && \
-  cd /work/sdl-build && \
-  wget https://github.com/libsdl-org/SDL/archive/refs/tags/release-2.32.10.tar.gz -O sdl-source.tar.gz && \
+WORKDIR /deps/sdl-build
+
+RUN wget https://github.com/libsdl-org/SDL/archive/refs/tags/release-2.32.10.tar.gz -O sdl-source.tar.gz && \
   tar zxvf sdl-source.tar.gz && \
   mv SDL-release-* sdl-source
 
-RUN cd /work/sdl-build/ && \
-  mkdir build && \
-  cmake -S sdl-source -B build $(xx-clang --print-cmake-defines) -DCMAKE_INSTALL_PREFIX=/work/sdl-build/ && \
+RUN mkdir build && \
+  cmake -S sdl-source -B build $(xx-clang --print-cmake-defines) -DCMAKE_INSTALL_PREFIX=/deps && \
   cmake --build build --parallel && \
   make -C build install
+
+WORKDIR /work
 
 FROM builder AS builder2
 
 # Copy the source files
 COPY . .
 
+# Uncomment to debug .dockerignore - list files in work dir
+# RUN find > file-list.txt
+
 # Configure and build the project
-RUN cd build && rm -rf * && \
-    cmake $(xx-clang --print-cmake-defines) -DCMAKE_PREFIX_PATH=/work/sdl-build .. && \
+RUN rm -rf build && mkdir build && cd build && \
+    cmake $(xx-clang --print-cmake-defines) -DCMAKE_PREFIX_PATH=/deps .. && \
     make && \
     make install
 
@@ -61,7 +63,7 @@ RUN cd /work && \
     mv dist/linux ken
 
 # Copy library dependencies
-RUN python3 tools/appimage/copy_deps.py /work/ken/ken --cc xx-clang -L /work/sdl-build/lib --dest /work/ken/lib
+RUN python3 tools/appimage/copy_deps.py /work/ken/ken --cc xx-clang -L /deps/lib --dest /work/ken/lib
 
 # Patch RPATH on main binary and all dependencies
 RUN patchelf --set-rpath '$ORIGIN/lib' /work/ken/ken && \
@@ -73,6 +75,8 @@ RUN tar -czf kens-labyrinth-$(xx-info os)-$(xx-info arch)$(xx-info variant).tar.
     if [ -f build/*.deb ]; then \
         cp build/*.deb ken/kens-labyrinth-$(xx-info os)-$(xx-info arch)$(xx-info variant).deb; \
     fi
+
+# RUN mv file-list.txt ken/
 
 # Minimal final image
 FROM scratch AS ken
