@@ -46,21 +46,21 @@ static void draw_ctrl_instruction(void);
 
 #ifdef WIN32
 #define HAVE_DESKTOP
-HRESULT CreateLink(LPCSTR lpszPathObj,
-                   LPSTR lpszPathLink, LPSTR lpszDesc,
-                   LPSTR lpszArgs) {
+HRESULT CreateLink(LPCWSTR lpszPathObj,
+                   LPCWSTR lpszPathLink, LPCWSTR lpszDesc,
+                   LPCWSTR lpszArgs) {
     HRESULT hres;
-    IShellLink* psl;
-    char p[MAX_PATH];
+    IShellLinkW* psl;
+    WCHAR p[MAX_PATH];
 
     CoInitialize(NULL);
     hres = CoCreateInstance(&CLSID_ShellLink, NULL,
-                            CLSCTX_INPROC_SERVER, &IID_IShellLink,
+                            CLSCTX_INPROC_SERVER, &IID_IShellLinkW,
                             (void *)&psl);
     if (SUCCEEDED(hres)) {
         IPersistFile* ppf;
 
-        GetCurrentDirectory(MAX_PATH, p);
+        GetCurrentDirectoryW(MAX_PATH, p);
         psl->lpVtbl->SetWorkingDirectory(psl, p);
         hres=psl->lpVtbl->SetPath(psl, lpszPathObj);
 
@@ -72,13 +72,8 @@ HRESULT CreateLink(LPCSTR lpszPathObj,
                                            (void *)&ppf);
 
         if (SUCCEEDED(hres)) {
-            WORD wsz[MAX_PATH];
-
             fprintf(stderr,"Trying to save shortcut...\n");
-            MultiByteToWideChar(CP_ACP, 0, lpszPathLink, -1,
-                                wsz, MAX_PATH);
-
-            hres = ppf->lpVtbl->Save(ppf, wsz, TRUE);
+            hres = ppf->lpVtbl->Save(ppf, lpszPathLink, TRUE);
             ppf->lpVtbl->Release(ppf);
             if (SUCCEEDED(hres))
                 fprintf(stderr,"Done.\n");
@@ -89,49 +84,55 @@ HRESULT CreateLink(LPCSTR lpszPathObj,
     return hres;
 }
 
-void createshortcut(char* errbuf, int errlen) {
-    ITEMIDLIST *l;
+int createshortcut(char* errbuf, int errlen) {
+    ITEMIDLIST *item_id_list = NULL;
 
-    char p[MAX_PATH];
-    char *p2;
-    char p3[MAX_PATH];
+    WCHAR desktop_path[MAX_PATH];
+    WCHAR exe_path[MAX_PATH];
+    WCHAR link_path[MAX_PATH];
+    DWORD exe_path_length;
     int i;
+    int result = 0;
 
-    p2 = SDL_GetBasePath();
-    if (!p2)
-        return;
+    exe_path_length = GetModuleFileNameW(NULL, exe_path, MAX_PATH);
+    if (exe_path_length == 0 || exe_path_length >= MAX_PATH) {
+        strncpy(errbuf, "Could not get executable path", errlen);
+        return 0;
+    }
 
     fprintf(stderr,"Getting desktop location.\n");
     if (SHGetSpecialFolderLocation(GetDesktopWindow(),
-                                   CSIDL_DESKTOPDIRECTORY,&l)!=NOERROR)
-        return;
+                                   CSIDL_DESKTOPDIRECTORY, &item_id_list) != NOERROR) {
+        strncpy(errbuf, "Could not get desktop location", errlen);
+        goto error;
+    }
 
     fprintf(stderr,"Converting...\n");
-    if (SHGetPathFromIDList(l,p)!=TRUE) return;
-    fprintf(stderr,"Desktop location is %s.\n",p);
+    if (SHGetPathFromIDListW(item_id_list, desktop_path) != TRUE) {
+        strncpy(errbuf, "Could not get desktop location", errlen);
+        goto error;
+    }
 
-    i=strlen(p);
-    if (i>MAX_PATH-20) return;
-    if (p[i-1]=='\\') p[i-1]=0;
-    strcpy(p3,p);
-    strcat(p3,"\\Ken's Labyrinth.lnk");
+    fprintf(stderr,"Got desktop location.\n");
+    i = swprintf(link_path, MAX_PATH, L"%ls\\Ken's Labyrinth.lnk", desktop_path);
+    if (i < 0 || i >= MAX_PATH) {
+        strncpy(errbuf, "Desktop path is too long", errlen);
+        goto error;
+    }
 
-    fprintf(stderr,"Creating link as %s.\n",p3);
+    fprintf(stderr,"Creating link.\n");
 
+    if (SUCCEEDED(CreateLink(exe_path, link_path, L"Ken's Labyrinth", L""))) {
+        result = 1;
+    } else {
+        strncpy(errbuf, "Could not create link", errlen);
+    }
 
-    i = strlen(p2);
-    if (i > MAX_PATH - 10) return;
-    if (p2[i - 1] == '\\') p2[i-1] = 0;
-    strcat(p2,"\\Kens-Labyrinth.exe");
+error:
+    if (item_id_list != NULL)
+        CoTaskMemFree(item_id_list);
 
-    CreateLink(p2, p3,"Ken's Labyrinth", "");
-
-    strcpy(p3,p);
-    strcat(p3,"\\Ken's Labyrinth Setup.lnk");
-
-    CreateLink(p2, p3,"Ken's Labyrinth Setup", "-setup");
-
-    SDL_free(p2);
+    return result;
 }
 #elif defined(linux)
 
@@ -169,8 +170,9 @@ int makedirs(char* path) {
     }
 }
 
-int create_desktop_file(const char* path, const char* basepath, const char* exepath, const char* iconpath) {
+int create_desktop_file(char* path, const char* basepath, const char* exepath, const char* iconpath) {
     FILE* f;
+    int create_ok = 0;
 
     fprintf(stderr, "Creating %s\n", path);
     f = fopen(path, "w");
@@ -180,44 +182,66 @@ int create_desktop_file(const char* path, const char* basepath, const char* exep
             f = fopen(path, "w");
         }
     }
-    if (!f) {
-        return 0;
+
+    if (f) {
+        fprintf(f, "[Desktop Entry]\n");
+        fprintf(f, "Categories=Game;ArcadeGame;\n");
+        fprintf(f, "Encoding=UTF-8\n");
+        fprintf(f, "Name=Ken's Labyrinth\n");
+        fprintf(f, "Path=%s\n", basepath);
+        fprintf(f, "Exec=%s\n", exepath);
+        fprintf(f, "Icon=%s\n", iconpath);
+        fprintf(f, "Type=Application\n");
+        create_ok = !ferror(f);
+
+        if (fclose(f) != 0)
+            create_ok = 0;
     }
 
-    fprintf(f, "[Desktop Entry]\n");
-    fprintf(f, "Categories=Game;ArcadeGame;\n");
-    fprintf(f, "Encoding=UTF-8\n");
-    fprintf(f, "Name=Ken's Labyrinth\n");
-    fprintf(f, "Path=%s\n", basepath);
-    fprintf(f, "Exec=%s\n", exepath);
-    fprintf(f, "Icon=%s\n", iconpath);
-    fprintf(f, "Type=Application\n");
-    fclose(f);
+    if (!create_ok) {
+        fprintf(stderr, "Failed to create %s: %s", path, strerror(errno));
+    }
 
-    return 1;
+    return create_ok;
 }
 
 
 static void do_create_shortcuts(char* errbuf, int errlen, const char* basepath, const char* exepath, const char* iconpath) {
     char *deskpath = NULL;
     char *home = getenv("HOME");
+    int any_created = 0;
 
     if (!home) {
-        strncpy(errbuf, "could not get home dir", errlen);
+        strncpy(errbuf, "Could not get home dir!", errlen);
         return;
     }
 
-    deskpath = malloc(strlen(home) + 64);
-    if (!deskpath)
-        fatal_error("out of memory");
+    deskpath = malloc_check(strlen(home) + 64);
 
     sprintf(deskpath, "%s/Desktop/Ken's Labyrinth.desktop", home);
-    create_desktop_file(deskpath, basepath, exepath, iconpath);
+    any_created |= create_desktop_file(deskpath, basepath, exepath, iconpath);
 
     sprintf(deskpath, "%s/.local/share/applications/Ken's Labyrinth.desktop", home);
-    create_desktop_file(deskpath, basepath, exepath, iconpath);
+    any_created |= create_desktop_file(deskpath, basepath, exepath, iconpath);
+
+    if (!any_created) {
+        strncpy(errbuf, "Could not create any shortcuts!", errlen);
+    }
 
     free(deskpath);
+}
+
+static int copy_stream(FILE* srcf, FILE* dstf) {
+    int readlen;
+    unsigned char buffer[1024];
+    while (1) {
+        readlen = fread(buffer, 1, sizeof(buffer), srcf);
+        if (!readlen)
+            return !ferror(srcf);
+
+        if (fwrite(buffer, 1, readlen, dstf) < readlen)
+            return 0;
+    }
 }
 
 void createshortcut(char* errbuf, int errlen) {
@@ -227,36 +251,39 @@ void createshortcut(char* errbuf, int errlen) {
 
     exepath = getenv("APPIMAGE");
 
-    if (exepath) {
+    if (exepath && *exepath) {
         char *tptr;
 
-        basepath = strdup(exepath);
+        basepath = strdup_check(exepath);
         tptr = &basepath[strlen(basepath) - 1];
         while (tptr > basepath && *tptr != '/') *tptr-- = 0;
 
-        iconpath = malloc(512);
-        fileio_get_path(iconpath, 512, "ken.png", FIO_USER | FIO_GLOBAL);
-
-        FILE *srcf = NULL;
+        iconpath = malloc_check(512);
+        FILE *srcf = fileio_fopen("ken.png", "rb", FIO_ASSET | FIO_GLOBAL);
         FILE *dstf = NULL;
-        srcf = fileio_fopen("ken.png", "rb", FIO_ASSET | FIO_GLOBAL);
+        int copy_ok = 0;
+
         if (srcf) {
-            int readlen;
-            unsigned char buffer[1024];
-            dstf = fopen(iconpath, "wb");
-            if (dstf) {
-                while (1) {
-                    readlen = fread(buffer, 1, sizeof(buffer), srcf);
-                    if (!readlen)
-                        break;
-                    fwrite(buffer, 1, readlen, dstf);
-                }
-            }
+            dstf = fileio_fopen_path(iconpath, 512, "ken.png", "wb", FIO_USER | FIO_GLOBAL);
+            if (dstf)
+                copy_ok = copy_stream(srcf, dstf);
+        }
+
+        if (dstf) {
+            if (fclose(dstf) != 0)
+                copy_ok = 0;
+
+            // If we opened the output but the copy failed, delete the file we created.
+            if (!copy_ok)
+                unlink(iconpath);
         }
         if (srcf) fclose(srcf);
-        if (dstf) fclose(dstf);
 
-        do_create_shortcuts(errbuf, errlen, basepath, exepath, iconpath);
+        if (copy_ok) {
+            do_create_shortcuts(errbuf, errlen, basepath, exepath, iconpath);
+        } else {
+            strncpy(errbuf, "Could not copy icon", errlen);
+        }
 
         free(basepath);
         free(iconpath);
@@ -266,9 +293,14 @@ void createshortcut(char* errbuf, int errlen) {
         int length;
 
         basepath = SDL_GetBasePath();
+        if (!basepath) {
+            strncpy(errbuf, "Could not get base path", errlen);
+            return;
+        }
+
         length = strlen(basepath);
-        exepath = malloc(length + 20);
-        iconpath = malloc(length + 20);
+        exepath = malloc_check(length + 20);
+        iconpath = malloc_check(length + 20);
 
         snprintf(exepath, length + 20, "%sken", basepath);
         snprintf(iconpath, length + 20, "%sken.png", basepath);
@@ -1496,10 +1528,13 @@ void setupmenu(int ingame) {
                         break;
                     case 14: ;
 #ifdef HAVE_DESKTOP
+                        errbuf[0] = 0;
                         createshortcut(errbuf, sizeof(errbuf) - 1);
                         if (!errbuf[0]) {
                             strcpy(errbuf, "Shortcuts created.");
                         }
+                        // Ensure it's null terminated
+                        errbuf[sizeof(errbuf) - 1] = 0;
                         int j = 0;
                         selectionmenu(1, okmenu, &j, errbuf);
                         break;

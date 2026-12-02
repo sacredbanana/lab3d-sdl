@@ -54,6 +54,12 @@ void fatal_error(const char* fmt, ...) {
 
 }
 
+void* alloc_check(void* ptr) {
+    if (ptr == NULL)
+        fatal_error("out of memory");
+    return ptr;
+}
+
 int newkeystatus(int key) {
     int i, *ck;
     /* Assuming usually < 5 keys pressed at a time, linear search is fast enough. */

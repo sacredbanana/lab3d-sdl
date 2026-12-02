@@ -46,9 +46,18 @@ int fileio_is_multiversion(void);
 int fileio_get_path(char* path, int path_size, const char* filename, int fio_flags);
 int fileio_open(const char* filename, int flags, int mode, int fio_flags);
 FILE* fileio_fopen(const char* filename, const char* mode, int fio_flags);
+FILE* fileio_fopen_path(char* path, int path_size, const char* filename, const char* mode, int fio_flags);
 int fileio_stat(const char* filename, struct stat* stat_ptr, int fio_flags);
 int fileio_exists(const char* filename, int fio_flags);
 int fileio_is_directory(const char* filename, int fio_flags);
 int fileio_unlink(const char* filename, int fio_flags);
+
+// General path utilities
+void create_user_directory(const char* path);
+int is_dir_separator(char c);
+void strip_trailing_dir_separators(char* path);
+int is_directory(const char* path);
+const char* path_separator_after(const char* base);
+char* path_join(const char* str1, const char* str2);
 
 #endif

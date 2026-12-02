@@ -902,6 +902,8 @@ void clearkeydefstat(int keydef);
 int repeatkeydef(int keydef);
 int getkeypressure(int keydef, int pressval, int runpressval);
 void fatal_error(const char* fmt, ...);
+// Calls fatal_error("out of memory") if ptr is NULL
+void* alloc_check(void* ptr);
 int newkeystatus(int key);
 void setnewkeystatus(int key, int val);
 int get_pckey(PL_Keycode key);
@@ -909,6 +911,10 @@ int read_ini(FILE* input, char* buf, int buflen, char** keyp, char** valp, int* 
 int get_enum(char* str, enumpair* cur);
 int smooth_input(int, int, int, int);
 void setup_stereo(int);
+
+#define malloc_check(n) alloc_check(malloc(n))
+#define calloc_check(n, s) alloc_check(calloc(n, s))
+#define strdup_check(n) alloc_check(strdup(n))
 
 #define JOY_FLAG_NEG  0x40000000
 #define JOY_FLAG_AXIS 0x20000000

@@ -59,7 +59,8 @@ const char* game_family_directory(lab3dversion_t vers)
 // Utilities
 ////////////////////////////////////////////////////////////////////////////////
 
-static void create_user_directory(const char* path) {
+void create_user_directory(const char* path)
+{
     #ifdef _WIN32
     int res = mkdir(path);
     #else
@@ -73,7 +74,8 @@ static void create_user_directory(const char* path) {
     }
 }
 
-static int is_dir_separator(char c) {
+int is_dir_separator(char c)
+{
     #ifdef WIN32
     return c == '/' || c == '\\';
     #else
@@ -106,7 +108,8 @@ static void altcase_filename(char* path) {
     } while(--eptr >= path);
 }
 
-static void strip_trailing_dir_separators(char* path) {
+void strip_trailing_dir_separators(char* path)
+{
     size_t len = strlen(path);
     while (len > 0 && is_dir_separator(path[len - 1])) {
         path[len - 1] = '\0';
@@ -114,7 +117,7 @@ static void strip_trailing_dir_separators(char* path) {
     }
 }
 
-static int is_directory(const char* path)
+int is_directory(const char* path)
 {
     struct stat status;
     if (stat(path, &status) != 0)
@@ -126,7 +129,7 @@ static int is_directory(const char* path)
 // nothing if `base` is empty or already ends in a separator. On AmigaOS, nothing is
 // added after a volume or assign name either ("PROGDIR:" or "Work:"), because a "/"
 // right after the colon means the parent directory there.
-static const char* path_separator_after(const char* base)
+const char* path_separator_after(const char* base)
 {
     size_t len = strlen(base);
     if (len == 0 || is_dir_separator(base[len - 1]))
@@ -138,7 +141,7 @@ static const char* path_separator_after(const char* base)
     return "/";
 }
 
-static char* path_join(const char* str1, const char* str2)
+char* path_join(const char* str1, const char* str2)
 {
     const char* sep = path_separator_after(str1);
     size_t rtn_len = strlen(str1) + strlen(sep) + strlen(str2);
@@ -489,9 +492,9 @@ static open_result_t openfunc_fopen(open_context_t* base_context)
     }
 }
 
-FILE* fileio_fopen(const char* filename, const char* mode, int fio_flags)
+FILE* fileio_fopen_path(char* path, int path_size, const char* filename, const char* mode, int fio_flags)
 {
-    OPEN_CONTEXT(fopen);
+    _OPEN_CONTEXT(fopen_context_t, fopen, "fopen", path, path_size);
 
     context.fopen_mode = mode;
     context.fp_return = NULL;
@@ -507,6 +510,13 @@ FILE* fileio_fopen(const char* filename, const char* mode, int fio_flags)
 
     return context.fp_return;
 }
+
+FILE* fileio_fopen(const char* filename, const char* mode, int fio_flags)
+{
+    char path[PATH_SIZE];
+    return fileio_fopen_path(path, sizeof(path), filename, mode, fio_flags);
+}
+
 
 ////////////////////////////////////////////////////////////////////////////////
 // fileio_stat
