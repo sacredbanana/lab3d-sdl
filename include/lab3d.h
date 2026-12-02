@@ -52,8 +52,12 @@
 
 #ifdef WIN32
 #include "mmsystem.h"
+#ifndef S_IRGRP
 #define S_IRGRP 0
+#endif
+#ifndef S_IROTH
 #define S_IROTH 0
+#endif
 #else
 #ifdef USE_OSS
 #include "linux/soundcard.h"

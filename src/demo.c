@@ -7,10 +7,11 @@
 #include "demo.h"
 
 #ifdef WIN32
+#include <io.h>
 static void truncate_file(FILE* f) {
     int fd = _fileno(f);
     fflush(f);
-    _chsize_s(fd, _ftelli64(fd));
+    _chsize_s(fd, _ftelli64(f));
 }
 #else
 #include <sys/types.h>
@@ -18,7 +19,8 @@ static void truncate_file(FILE* f) {
 static void truncate_file(FILE* f) {
     int fd = fileno(f);
     fflush(f);
-    ftruncate(fd, lseek(fd, 0, SEEK_CUR));
+    if (ftruncate(fd, lseek(fd, 0, SEEK_CUR)) != 0)
+        return;
 }
 
 #endif
@@ -244,7 +246,7 @@ int demofile_advance(demofile_t* d, int dir) {
 }
 
 void demofile_update_vars(demofile_t* d) {
-    int i, j;
+    int j;
     unsigned char *cdata;
     vartrack_t* ct;
 

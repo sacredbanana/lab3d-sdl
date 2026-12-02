@@ -276,7 +276,8 @@ static int translate_event(SDL_Event *in, PL_Event *out) {
         return 1;
     case SDL_TEXTINPUT:
         out->type = PL_TEXTINPUT;
-        strncpy(out->text, in->text.text, sizeof(out->text) - 1);
+        memcpy(out->text, in->text.text, sizeof(out->text) - 1);
+        out->text[sizeof(out->text) - 1] = 0;
         return 1;
     case SDL_JOYAXISMOTION:
         out->type = PL_JOYAXISMOTION;

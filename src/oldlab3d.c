@@ -2279,8 +2279,8 @@ K_INT16 oldloadgame(K_INT16 gamenum)
                            S_IWRITE|S_IREAD|S_IRGRP|S_IROTH, FIO_USER | FIO_ASSET))==-1)
             return(-1);
     }
-    CHECK_READ_LE16(fil,&board[0][0],8192);
-    CHECK_READ(fil,&mboard[0][0],4096);
+    CHECK_READ_LE16(fil,(void *)board,8192);
+    CHECK_READ(fil,(void *)mboard,4096);
     CHECK_READ_LE16(fil,&boardnum,2);
     CHECK_READ_LE16(fil,&life,2);
     CHECK_READ_LE16(fil,&death,2);
@@ -2289,15 +2289,17 @@ K_INT16 oldloadgame(K_INT16 gamenum)
     CHECK_READ_LE16(fil,&firepowers[0],6);
     CHECK_READ_LE16(fil,&bulchoose,2);
     CHECK_READ_LE16(fil,&keys[0],4);
-    if (lab3dversion==KENS_LABYRINTH_1_1)
+    if (lab3dversion==KENS_LABYRINTH_1_1) {
         CHECK_READ_LE16(fil,&coins,2);
+    }
     CHECK_READ_LE16(fil,&compass,2);
     CHECK_READ_LE16(fil,&cheated,2);
     CHECK_READ_LE16(fil,&heatpos,2);
     CHECK_READ_LE16(fil,&fanpos,2);
     CHECK_READ_LE16(fil,&warpos,2);
-    if (lab3dversion==KENS_LABYRINTH_1_1)
+    if (lab3dversion==KENS_LABYRINTH_1_1) {
         CHECK_READ_LE16(fil,&kenpos2,2);
+    }
     CHECK_READ_LE16(fil,&kenpos,2);
     CHECK_READ_LE16(fil,&ballpos,2);
     CHECK_READ_LE16(fil,&rogermode,2);
@@ -2428,8 +2430,8 @@ K_INT16 oldsavegame(K_INT16 gamenum)
     if((fil=fileio_open(filename,O_BINARY|O_CREAT|O_WRONLY,
                        S_IWRITE|S_IREAD|S_IRGRP|S_IROTH, FIO_USER))==-1)
         return(-1);
-    writeLE16(fil,&board[0][0],8192);
-    write_check(fil,&mboard[0][0],4096);
+    writeLE16(fil,(void *)board,8192);
+    write_check(fil,(void *)mboard,4096);
     writeLE16(fil,&boardnum,2);
     writeLE16(fil,&life,2);
     writeLE16(fil,&death,2);
@@ -2517,7 +2519,7 @@ K_INT16 oldsavegame(K_INT16 gamenum)
 K_INT16 oldintroduction(void)
 {
     K_UINT16 plc;
-    K_INT16 lasti, i, j, m, fil;
+    K_INT16 lasti, i, m, fil;
 
     wipeoverlay(0,0,361,statusbaryoffset);
     fade(63);
@@ -2582,7 +2584,6 @@ K_INT16 oldintroduction(void)
         PollInputs();
         if (moustat == 0)
             bstatus=readmouse(NULL, NULL);
-        j = (((int)labs((totalclock%120)-60))>>3);
         PL_LockTimer();
         while(clockspeed<4) {
             PL_UnlockTimer();

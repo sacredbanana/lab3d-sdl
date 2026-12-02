@@ -602,7 +602,6 @@ void picrot_view(K_UINT16 posxs, K_UINT16 posys, K_INT16 poszs, K_INT16 angs, do
 
     K_INT32 hpx1,hpy1;
 
-    GLdouble xmin,xmax,ymin,ymax;
 
     K_INT32 angl, angr, angc;
 

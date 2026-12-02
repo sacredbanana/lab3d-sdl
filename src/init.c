@@ -11,7 +11,7 @@
 
 void initialize()
 {
-    K_INT16 i, j, k, oclockspeed;
+    K_INT16 i, j, oclockspeed;
     K_UINT16 l;
     struct stat fstats;
 
@@ -265,7 +265,7 @@ void initmemory()
     K_UINT16 l;
     unsigned char *v;
 
-    memset(draw_ptr, 0, sizeof(draw_ptr) / sizeof(void*));
+    memset(draw_ptr, 0, sizeof(draw_ptr));
     drawStackTopIndex = -1;
 
     fprintf(stderr,"Allocating memory...\n");
@@ -317,10 +317,9 @@ void initmemory()
 
 static unsigned char *loadsoundfile(long *size)
 {
-    FILE *file;
     struct stat fstats;
-    unsigned char *data;
-    long sndsize;
+    unsigned char *data = NULL;
+    long sndsize = 0;
     int i;
 
     if ((i = fileio_open("sounds.kzp", O_BINARY|O_RDONLY, 0, FIO_ASSET | FIO_ALTCASE)) != -1) {

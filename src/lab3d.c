@@ -431,7 +431,6 @@ int main(int argc,char **argv)
     K_INT16 bx; /* Converted from asm. */
     K_UINT32 frames=0,timeused=0;
     K_INT16 soundvolumevisible=0,musicvolumevisible=0;
-    int fil;
     int cmd_loadgame = 0;
 
     #if defined(__SWITCH__) && defined(ENABLE_NXLINK)

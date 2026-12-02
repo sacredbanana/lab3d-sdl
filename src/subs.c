@@ -344,7 +344,7 @@ void loadboard()
     if (lab3dversion == KENS_LABYRINTH_1_0 || lab3dversion == KENS_LABYRINTH_1_1) {
         if ((fil = fileio_open("boards.dat", O_RDONLY|O_BINARY, 0, FIO_ASSET | FIO_ALTCASE)) != -1) {
             lseek(fil, ((long)boardnum)<<13, SEEK_SET);
-            read_check(fil, &board[0], 8192);
+            read_check(fil, (void *)board, 8192);
             close(fil);
             numwarps=0;
             justwarped=0;
@@ -771,10 +771,7 @@ void preparesound(void *dasnd, long numbytestoprocess)
     {
         i = min(prepcnt, (minicnt/speed+4)&~3);
         adlibgetsample(dasnd, i);
-        if (sizeof(void*) == 4)
-            dasnd = (void *)(((int32_t)dasnd)+i);
-        else
-            dasnd = (void *)(((int64_t)dasnd)+i);
+        dasnd = (unsigned char *)dasnd + i;
         prepcnt -= i;
 
         minicnt -= speed*i;
@@ -1525,7 +1522,7 @@ void loadwalls(int replace, int showprogress)
 PL_SwapBuffers();
 pressakey();
 }
-/**/
+//*/
 
     if (lab3dversion == KENS_LABYRINTH_1_0 || lab3dversion == KENS_LABYRINTH_1_1) {
         visiblescreenyoffset=0;
@@ -1601,7 +1598,7 @@ K_INT16 loadgame(K_INT16 gamenum)
     CHECK_READ_LE32(fil, &scorecount, 4);
     CHECK_READ_LE32(fil, &scoreclock, 4);
 
-    CHECK_READ_LE16(fil, &board[0][0], 8192);
+    CHECK_READ_LE16(fil, (void *)board, 8192);
     CHECK_READ_LE16(fil, &skilevel, 2);
     CHECK_READ_LE16(fil, &life, 2);
     CHECK_READ_LE16(fil, &death, 2);
@@ -1776,7 +1773,7 @@ K_INT16 savegame(K_INT16 gamenum)
     writelong(&(gamehead[gamenum][23]), scoreclock);
 
     gamexist[gamenum] = 1;
-    writeLE16(fil, &board[0][0], 8192);
+    writeLE16(fil, (void *)board, 8192);
     writeLE16(fil, &skilevel, 2);
     writeLE16(fil, &life, 2);
     writeLE16(fil, &death, 2);
@@ -2447,8 +2444,10 @@ K_INT16 loadmusic(char *filename)
                 musicsource = MUSIC_SOURCE_NONE;
                 return -1;
             }
-            for(i=0;i<256;i++)
-                fscanf(file, "%d", &gminst[i]);
+            for(i=0;i<256;i++) {
+                if (fscanf(file, "%d", &gminst[i]) != 1)
+                    gminst[i] = 0;
+            }
             fclose(file);
         }
         if (musicsource == MUSIC_SOURCE_ADLIB || musicsource == MUSIC_SOURCE_ADLIB_RANDOM)
@@ -3984,8 +3983,6 @@ int default_hiscores() {
     int level, pos, numlevels, special_level;
     char buf[16];
     char special_buf[16];
-    K_INT32 score = 0;
-
     FILE* f;
     memset(buf, 0, 16);
     switch (lab3dversion) {
@@ -5485,6 +5482,7 @@ void drawepisodeselectionmenu()
         n = 0;
     else
         n = 20;
+
     drawmenu(288, 64, menu);
     strcpy(&textbuf[0], "New game");
     textprint(137, 74 + n + 1, 112);
@@ -5524,12 +5522,7 @@ void drawdifficultymenu()
 
 K_INT16 newgamemenu()
 {
-    K_INT16 j, n;
-
-    if (vidmode == 0)
-        n = 0;
-    else
-        n = 20;
+    K_INT16 j;
 
     draw_ptr[++drawStackTopIndex] = drawepisodeselectionmenu;
 
