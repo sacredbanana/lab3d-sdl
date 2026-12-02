@@ -2261,7 +2261,7 @@ K_INT16 oldloadgame(K_INT16 gamenum)
     filename[8] = '.', filename[9] = 'D', filename[10] = 'A';
     filename[11] = 'T', filename[12] = 0;
     fil = fileio_open(filename, O_BINARY|O_RDONLY,
-                     S_IWRITE|S_IREAD|S_IRGRP|S_IROTH, FIO_USER);
+                     S_IWRITE|S_IREAD|S_IRGRP|S_IROTH, FIO_USER | FIO_ASSET);
     if(fil==-1) {
         filename[0] = 's', filename[1] = 'a', filename[2] = 'v';
         filename[3] = 'g', filename[4] = 'a', filename[5] = 'm';
@@ -2269,7 +2269,7 @@ K_INT16 oldloadgame(K_INT16 gamenum)
         filename[8] = '.', filename[9] = 'd', filename[10] = 'a';
         filename[11] = 't', filename[12] = 0;
         if((fil=fileio_open(filename,O_BINARY|O_RDONLY,
-                           S_IWRITE|S_IREAD|S_IRGRP|S_IROTH, FIO_USER))==-1)
+                           S_IWRITE|S_IREAD|S_IRGRP|S_IROTH, FIO_USER | FIO_ASSET))==-1)
             return(-1);
     }
     readLE16(fil,&board[0][0],8192);

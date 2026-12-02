@@ -828,7 +828,7 @@ static int opensaved(K_INT16 gamenum, int write)
                            S_IWRITE|S_IREAD|S_IRGRP|S_IROTH, FIO_USER);
     }
     if ((fil = fileio_open(filepathUpper, O_BINARY|O_RDONLY, 0, FIO_USER)) == -1)
-        fil = fileio_open(filepath, O_BINARY|O_RDONLY, 0, FIO_USER);
+        fil = fileio_open(filepath, O_BINARY|O_RDONLY, 0, FIO_USER | FIO_ASSET);
     return fil;
 }
 
