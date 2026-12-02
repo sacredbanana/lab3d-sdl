@@ -555,20 +555,15 @@ void inittablesandsettings()
 
 lab3dversion_t detectgameversion()
 {
-    FILE* fp;
-
-    if (fp = fileio_fopen("walsng00.ksm", "r", FIO_ASSET | FIO_ALTCASE)) {
-        fclose(fp);
+    if (fileio_exists("walsng00.ksm", FIO_ASSET | FIO_ALTCASE)) {
         return WALKEN;
     }
 
-    if (fp = fileio_fopen("end.txt", "r", FIO_ASSET | FIO_ALTCASE)) {
-        fclose(fp);
+    if (fileio_exists("end.txt", FIO_ASSET | FIO_ALTCASE)) {
         return KENS_LABYRINTH_1_0;
     }
 
-    if (fp = fileio_fopen("boards.dat", "r", FIO_ASSET | FIO_ALTCASE)) {
-        fclose(fp);
+    if (fileio_exists("boards.dat", FIO_ASSET | FIO_ALTCASE)) {
         return KENS_LABYRINTH_1_1;
     }
 

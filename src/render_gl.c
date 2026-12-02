@@ -338,8 +338,9 @@ imgcache* LoadImageCache(const char* fname, int repeatx, int minfilt, int magfil
         cur = cur->next;
     }
 
+    errno = 0;
     if (!fileio_get_path(filepath, sizeof(filepath), fname, FIO_ASSET)) {
-        fatal_error( "Could not load image %s: %s", fname, strerror(errno));
+        fatal_error( "Could not load image %s: %s", fname, errno ? strerror(errno) : "unknown error");
     }
 
     SDL_Surface* base_image = IMG_Load(filepath);

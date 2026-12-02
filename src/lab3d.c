@@ -635,12 +635,18 @@ int main(int argc,char **argv)
 #endif
         }
 
+        lab3dversion = KENS_LABYRINTH_2_1;
+
 #ifdef PLATFORM_SDL
         char* exedir = SDL_GetBasePath();
+        char* user_pref_dir = NULL;
         if (userdir == NULL && !cmd_disable_userdir) {
-            userdir = SDL_GetPrefPath("", "lab3d-sdl");
+            user_pref_dir = SDL_GetPrefPath("", "lab3d-sdl");
+            userdir = user_pref_dir;
         }
         fileio_init(exedir, basedir, userdir);
+        if (user_pref_dir)
+            SDL_free(user_pref_dir);
         SDL_free(exedir);
 #elif defined(PLATFORM_AMIGA)
         // PROGDIR: is the directory the executable was started from, whether from
