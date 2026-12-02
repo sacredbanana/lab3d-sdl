@@ -3926,32 +3926,66 @@ void drawscorebox() {
     menuing=1;
 }
 
-static int default_hiscores() {
-    int level, pos;
+static int special_hiscore(char* buf, int pos)
+{
+    K_INT32 score = 0;
+    switch (pos) {
+        case 0: strcpy(buf, "Ken S.      "); score = 1000000; break;
+        case 1: strcpy(buf, "Andy C.     "); score = 900000; break;
+        case 2: strcpy(buf, "Alan S.     "); score = 800000; break;
+        case 3: strcpy(buf, "Mahesh J.   "); score = 700000; break;
+        case 4: strcpy(buf, "Cameron A.  "); score = 600000; break;
+        default: return 0;
+    }
+    writelong((unsigned char*)buf + 12, score);
+    return 1;
+}
+
+int default_hiscores() {
+    int level, pos, numlevels, special_level;
     char buf[16];
-    K_INT32 score=0;
+    char special_buf[16];
+    K_INT32 score = 0;
 
     FILE* f;
     memset(buf, 0, 16);
+    switch (lab3dversion) {
+        case KENS_LABYRINTH_2_1:
+        case KENS_LABYRINTH_2_0:
+            numlevels = 30;
+            special_level = 28;
+            break;
+        case KENS_LABYRINTH_1_1:
+            strcpy(buf, "MESTINXBADLY");
+            numlevels = 27;
+            special_level = 25;
+            break;
+        case KENS_LABYRINTH_1_0:
+            strcpy(buf, "MESTINXBADLY");
+            numlevels = 5;
+            special_level = 4;
+            break;
+        default:
+            // Walken doesn't have high scores
+            return 0;
+
+    }
+
     f = fileio_fopen("hiscore.dat", "wb", FIO_USER);
+
     if (!f)
         return 0;
-    for (level = 0; level < 30; level++) {
+
+    for (level = 0; level < numlevels; level++) {
         for (pos = 0; pos < 8; pos++) {
-            if (level == 28) {
-                switch (pos) {
-                    case 0: strcpy(buf, "Ken S.      "); score = 1000000; break;
-                    case 1: strcpy(buf, "Andy C.     "); score = 900000; break;
-                    case 2: strcpy(buf, "Alan S.     "); score = 800000; break;
-                    case 3: strcpy(buf, "Mahesh J.   "); score = 700000; break;
-                    case 4: strcpy(buf, "Cameron A.  "); score = 600000; break;
-                    case 5: memset(buf, 0, 12); score = 0;
-                }
-                writelong((unsigned char*)buf + 12, score);
+            if (level == special_level && special_hiscore(special_buf, pos)) {
+                fwrite(special_buf, 1, 16, f);
+            } else {
+                fwrite(buf, 1, 16, f);
             }
-            fwrite(buf, 1, 16, f);
         }
     }
+
     fclose(f);
     return 1;
 }
