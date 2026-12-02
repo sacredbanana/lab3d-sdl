@@ -138,7 +138,7 @@ int PL_OpenVideo(void) {
     fprintf(stderr, "Activating video...\n");
 
     if (mainwindow == NULL) {
-        if (fullscreen) {
+        if (override_fullscreen != -1 ? override_fullscreen : fullscreen) {
             mainwindow = SDL_CreateWindow("Ken's Labyrinth",
                                           SDL_WINDOWPOS_UNDEFINED,
                                           SDL_WINDOWPOS_UNDEFINED, 0, 0,

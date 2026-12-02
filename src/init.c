@@ -46,7 +46,7 @@ void initialize()
     slotpos[2] = 0;
     skilevel = 0;
 
-    initgraphics(1, 1);
+    initgraphics(!introskip, 1);
 
     /* Walken has no title picture: it goes straight to its own intro. */
     if (!introskip && lab3dversion != WALKEN)

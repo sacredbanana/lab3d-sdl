@@ -852,7 +852,7 @@ EXTERN int menuleft, menutop, menuwidth, menuheight, menuing;
 EXTERN GLfloat redfactor, bluefactor, greenfactor;
 
 /* Shall we go fullscreen? */
-EXTERN int fullscreen;
+EXTERN int fullscreen, override_fullscreen;
 
 /* Filtering modes. */
 EXTERN GLint fullfilter, partialfilter, anisotropic;

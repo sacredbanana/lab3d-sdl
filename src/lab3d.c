@@ -453,6 +453,8 @@ int main(int argc,char **argv)
 
     clockspd=0;
 
+    override_fullscreen = -1;
+
     /* Initialisation... */
 
     PL_Init();
@@ -589,10 +591,11 @@ int main(int argc,char **argv)
 
             // Video options
             ARG("-win") {
+                override_fullscreen = 0;
                 fullscreen = 0;
             }
             ARG("-fullscreen") {
-                fullscreen = 1;
+                override_fullscreen = 1;
             }
             ARG("-stereo") {
                 stereo = 1;
@@ -716,16 +719,16 @@ int main(int argc,char **argv)
         }
 
         introskip = cmd_introskip;
+
+        fileio_init_save_path();
+
+        inittablesandsettings();
+        initvideo();
+        initmemory();
+        resetaudio();
+
+        initialize();
     }
-
-    fileio_init_save_path();
-
-    inittablesandsettings();
-    initvideo();
-    initmemory();
-    resetaudio();
-
-    initialize();
 
     if (argc >= 2 && argv[argc-1] != NULL)
     {

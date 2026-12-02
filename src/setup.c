@@ -953,6 +953,10 @@ void setupsetfullscreen(void) {
     return;
     #endif
     selectionmenu(2, fullscreenmenu, &fullscr, NULL);
+
+    // If the user specified a fullscreen option on the command line,
+    // clear it now.
+    override_fullscreen = -1;
 }
 
 void setupsetfiltering(void) {
@@ -2152,9 +2156,9 @@ void setup(void)
 
     introskip = 1;
 
-    inittablesandsettings();
+    override_fullscreen = 0;
 
-    fullscreen = 0;
+    inittablesandsettings();
 
     initvideo();
     initaudio();
