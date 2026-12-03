@@ -84,7 +84,14 @@ WARNINGS = -Wall -Wno-unused-variable -Wno-unused-but-set-variable \
 # IEEE semantics; the rest of -ffast-math is deliberately left off, because
 # what floating point remains is frame setup whose results feed fixed point
 # tables and reordering it would change them.
-BASEFLAGS = -noixemul -fno-strict-aliasing -fno-math-errno \
+# -fdisable-tree-sincos stops gcc turning sin(x) and cos(x) into one cexp()
+#   call.  gcc 16 passes the address for cexp's complex result in a1, but the
+#   prebuilt libnix cexp() reads it from a0 (the gcc 6 convention), so it
+#   scribbles 16 bytes over whatever a0 points at and the Amiga reboots: the
+#   rotating logos at the start of the Ken 2 intro (R_DrawSprite2D) and the
+#   in-game sprites (R_DrawBillboard).  libnix's cexp() is just exp, sin and
+#   cos anyway, so the separate calls are no slower.
+BASEFLAGS = -noixemul -fno-strict-aliasing -fno-math-errno -fdisable-tree-sincos \
             -I$(INC_DIR) -I$(INC_DIR)/amiga -D__AMIGA__ -DPLATFORM_AMIGA
 
 ifeq ($(DEBUG),1)
