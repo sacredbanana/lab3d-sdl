@@ -6,6 +6,7 @@
 #endif
 #include <math.h>
 #include <ctype.h>
+#include <stdarg.h>
 #ifdef ENABLE_HIRES_TEXTURES
 #include "SDL_image.h"
 #endif
