@@ -1,5 +1,7 @@
 #include "lab3d.h"
 
+typedef void (*text_drawfunc)(int xbase, int ybase);
+
 static void draw_gamelaunchermenu(void) {
     inlauncher = 1;
 
@@ -37,500 +39,360 @@ static void draw_gamelaunchermenu(void) {
     finalisemenu();
 }
 
-void whatsnew440() {
-    drawmenu(320, 172, menu);
+#define DTEXTC(color, str) strcpy(textbuf, str); textprint(xbase, ybase, color); ybase += 10
+#define DTEXT(str) DTEXTC(96, str)
 
-    strcpy(textbuf,
-        "Version 4.4.0 Release");
-    textprint(30, 48, 80);
+void whatsnew440(int xbase, int ybase) {
+    DTEXTC(80, "Version 4.4.0 Release");
+    DTEXT("Added Walken, the 1992 pre-release");
+    DTEXT("of Ken's Labyrinth.");
 
-    strcpy(textbuf, "Added Walken, the 1992 pre-release");
-    textprint(30, 58, 96);
+    ybase += 10;
 
-    strcpy(textbuf, "of Ken's Labyrinth.");
-    textprint(30, 68, 96);
+    DTEXT("It has no doors, strafing or spinning");
+    DTEXT("sprites yet, and only one weapon.");
 
-    strcpy(textbuf, "It has no doors, strafing or spinning");
-    textprint(30, 88, 96);
+    ybase += 10;
 
-    strcpy(textbuf, "sprites yet, and only one weapon.");
-    textprint(30, 98, 96);
+    DTEXT("Hold both Shift keys to cheat.");
 
-    strcpy(textbuf, "Hold both Shift keys to cheat.");
-    textprint(30, 118, 96);
-
-    finalisemenu();
-    PL_SwapBuffers();
-    pressakey();
 }
 
-void whatsnew430() {
-    drawmenu(320, 172, menu);
+void whatsnew430(int xbase, int ybase) {
+    DTEXTC(80, "Version 4.3.0 Release");
+    DTEXT("Ported to the Commodore Amiga");
 
-    strcpy(textbuf,
-        "Version 4.3.0 Release");
-    textprint(30, 48, 80);
-
-    strcpy(textbuf, "Ported to the Commodore Amiga");
-    textprint(30, 58, 96);
-
-    finalisemenu();
-    PL_SwapBuffers();
-    pressakey();
 }
 
-void whatsnew421() {
-    drawmenu(320, 172, menu);
+void whatsnew421(int xbase, int ybase) {
+    DTEXTC(80, "Version 4.2.1 Release");
+    DTEXT("Added support for Linux installation");
+    DTEXT("via 'make install'");
 
-    strcpy(textbuf,
-        "Version 4.2.1 Release");
-    textprint(30, 48, 80);
+    ybase += 10;
 
-    strcpy(textbuf, "Added support for Linux installation");
-    textprint(30, 58, 96);
-
-    strcpy(textbuf, "via 'make install'");
-    textprint(30, 68, 96);
-
-    strcpy(textbuf, "Make now also produces a .deb file");
-    textprint(30, 88, 96);
-
-    finalisemenu();
-    PL_SwapBuffers();
-    pressakey();
+    DTEXT("Make now also produces a .deb file");
 }
 
-void whatsnew420() {
-    drawmenu(320, 172, menu);
+void whatsnew420(int xbase, int ybase) {
+    DTEXTC(80, "Version 4.2.0 Release");
+    DTEXT("Added support for ARM64 based");
+    DTEXT("systems for Windows");
 
-    strcpy(textbuf,
-        "Version 4.2.0 Release");
-    textprint(30, 48, 80);
+    ybase += 10;
 
-    strcpy(textbuf, "Added support for ARM64 based");
-    textprint(30, 58, 96);
+    DTEXT("Fix crash when enabling sound if the");
+    DTEXT("game was started without sound");
+    ybase += 10;
 
-    strcpy(textbuf, "systems for Windows");
-    textprint(30, 68, 96);
+    DTEXT("macOS version bundled with all the");
+    DTEXT("required libraries and codesigned");
 
-    strcpy(textbuf, "Fix crash when enabling sound if the");
-    textprint(30, 88, 96);
-
-    strcpy(textbuf, "game was started without sound");
-    textprint(30, 98, 96);
-
-    strcpy(textbuf, "macOS version bundled with all the");
-    textprint(30, 118, 96);
-
-    strcpy(textbuf, "required libraries and codesigned");
-    textprint(30, 128, 96);
-
-    finalisemenu();
-    PL_SwapBuffers();
-    pressakey();
 }
 
-void whatsnew418() {
-    drawmenu(320, 172, menu);
+void whatsnew418(int xbase, int ybase) {
+    DTEXTC(80, "Version 4.1.8 Release");
+    DTEXT("Fix MIDI music (Windows and Linux).");
 
-    strcpy(textbuf,
-        "Version 4.1.8 Release");
-    textprint(30, 48, 80);
-
-    strcpy(textbuf, "Fix MIDI music (Windows and Linux).");
-    textprint(30, 58, 96);
-
-    finalisemenu();
-    PL_SwapBuffers();
-    pressakey();
 }
 
-void whatsnew417() {
-    drawmenu(320, 172, menu);
+void whatsnew417(int xbase, int ybase) {
+    DTEXTC(80, "Version 4.1.7 Release");
+    DTEXT("Update to latest SDL2 for Windows.");
 
-    strcpy(textbuf,
-        "Version 4.1.7 Release");
-    textprint(30, 48, 80);
+    ybase += 10;
 
-    strcpy(textbuf, "Update to latest SDL2 for Windows.");
-    textprint(30, 58, 96);
+    DTEXT("Ensure the display size setting reads");
+    DTEXT("the correct value.");
 
-    strcpy(textbuf, "Ensure the display size setting reads");
-    textprint(30, 78, 96);
-
-    strcpy(textbuf, "the correct value.");
-    textprint(30, 88, 96);
-
-    finalisemenu();
-    PL_SwapBuffers();
-    pressakey();
 }
 
-void whatsnew416() {
-    drawmenu(320, 172, menu);
+void whatsnew416(int xbase, int ybase) {
+    DTEXTC(80, "Version 4.1.6 Release");
+    DTEXT("Fix crash starting up Ken's Labyrinth");
+    DTEXT("1.x.");
 
-    strcpy(textbuf,
-        "Version 4.1.6 Release");
-    textprint(30, 48, 80);
+    ybase += 10;
 
-    strcpy(textbuf, "Fix crash starting up Ken's Labyrinth");
-    textprint(30, 58, 96);
+    DTEXT("Joycon controls work again in the");
+    DTEXT("latest Switch firmware.");
 
-    strcpy(textbuf, "1.x.");
-    textprint(30, 68, 96);
+    ybase += 10;
 
-    strcpy(textbuf, "Joycon controls work again in the");
-    textprint(30, 88, 96);
+    DTEXT("Vertical mouse movement can be");
+    DTEXT("switched off for Ken's Labyrinth 1.x.");
 
-    strcpy(textbuf, "latest Switch firmware.");
-    textprint(30, 98, 96);
+    ybase += 10;
 
-    strcpy(textbuf, "Vertical mouse movement can be");
-    textprint(30, 118, 96);
-
-    strcpy(textbuf, "switched off for Ken's Labyrinth 1.x.");
-    textprint(30, 128, 96);
-
-    strcpy(textbuf, "macOS version now saves settings.");
-    textprint(30, 148, 96);
-
-    finalisemenu();
-    PL_SwapBuffers();
-    pressakey();
+    DTEXT("macOS version now saves settings.");
 }
 
-void whatsnew415() {
-    drawmenu(320, 172, menu);
+void whatsnew415(int xbase, int ybase) {
+    DTEXTC(80, "Version 4.1.5 Release");
+    DTEXT("Fix the broken input configuration");
+    DTEXT("menu.");
 
-    strcpy(textbuf,
-        "Version 4.1.5 Release");
-    textprint(30, 48, 80);
+    ybase += 10;
 
-    strcpy(textbuf, "Fix the broken input configuration");
-    textprint(30, 58, 96);
+    DTEXT("New setting for enabling/disabling");
+    DTEXT("vertical movement with the mouse.");
+    DTEXT("Disabled by default.");
 
-    strcpy(textbuf, "menu.");
-    textprint(30, 68, 96);
-
-    strcpy(textbuf, "New setting for enabling/disabling");
-    textprint(30, 88, 96);
-
-    strcpy(textbuf, "vertical movement with the mouse.");
-    textprint(30, 98, 96);
-
-    strcpy(textbuf, "Disabled by default.");
-    textprint(30, 108, 96);
-
-    finalisemenu();
-    PL_SwapBuffers();
-    pressakey();
 }
 
-void whatsnew414() {
-    drawmenu(320, 172, menu);
+void whatsnew414(int xbase, int ybase) {
+    DTEXTC(80, "Version 4.1.4 Release");
+    DTEXT("Update SDL.");
 
-    strcpy(textbuf,
-        "Version 4.1.4 Release");
-    textprint(30, 48, 80);
+    ybase += 10;
 
-    strcpy(textbuf, "Update SDL.");
-    textprint(30, 58, 96);
-
-    strcpy(textbuf, "Fix crash on Windows.");
-    textprint(30, 78, 96);
-
-    finalisemenu();
-    PL_SwapBuffers();
-    pressakey();
+    DTEXT("Fix crash on Windows.");
 }
 
-void whatsnew413() {
-    drawmenu(320, 172, menu);
+void whatsnew413(int xbase, int ybase) {
+    DTEXTC(80, "Version 4.1.3 Release");
+    DTEXT("New port for Apple Silicon and Intel");
+    DTEXT("machines running macOS.");
 
-    strcpy(textbuf,
-        "Version 4.1.3 Release");
-    textprint(30, 48, 80);
+    ybase += 8;
 
-    strcpy(textbuf, "New port for Apple Silicon and Intel");
-    textprint(30, 58, 96);
+    DTEXT("Nintendo Switch version built with");
+    DTEXT("the latest devkitPro.");
 
-    strcpy(textbuf, "machines running macOS.");
-    textprint(30, 68, 96);
+    ybase += 10;
 
-    strcpy(textbuf, "Nintendo Switch version built with");
-    textprint(30, 86, 96);
-
-    strcpy(textbuf, "the latest devkitPro.");
-    textprint(30, 96, 96);
-
-    strcpy(textbuf, "Compiles for ARM based Linux.");
-    textprint(30, 116, 96);
-
-    finalisemenu();
-    PL_SwapBuffers();
-    pressakey();
+    DTEXT("Compiles for ARM based Linux.");
 }
 
-void whatsnew412() {
-    drawmenu(320, 172, menu);
+void whatsnew412(int xbase, int ybase) {
+    DTEXTC(80, "Version 4.1.2 Release");
+    DTEXT("Memory errors fixed");
 
-    strcpy(textbuf,
-        "Version 4.1.2 Release");
-    textprint(30, 48, 80);
+    ybase += 8;
 
-    strcpy(textbuf, "Memory errors fixed");
-    textprint(30, 58, 96);
-
-    strcpy(textbuf, "A bug in the Ken's Labyrinth 1.x");
-    textprint(30, 76, 96);
-
-    strcpy(textbuf, "welcome screen that appears before");
-    textprint(30, 86, 96);
-
-    strcpy(textbuf, "every stage caused an access violation");
-    textprint(30, 96, 96);
-
-    strcpy(textbuf, "which depending on which platform and");
-    textprint(30, 106, 96);
-
-    strcpy(textbuf, "build you're running could cause it");
-    textprint(30, 116, 96);
-
-    strcpy(textbuf, "to crash.");
-    textprint(30, 126, 96);
-
-    finalisemenu();
-    PL_SwapBuffers();
-    pressakey();
-
-    drawmenu(320, 172, menu);
-
-    strcpy(textbuf, "This version also now uses double");
-    textprint(30, 58, 96);
-
-    strcpy(textbuf, "buffering everywhere instead of");
-    textprint(30, 68, 96);
-
-    strcpy(textbuf, "single buffering since this is no");
-    textprint(30, 78, 96);
-
-    strcpy(textbuf, "longer supported on modern GPUs.");
-    textprint(30, 88, 96);
-
-    strcpy(textbuf, "Nvidia cards will no longer flicker");
-    textprint(30, 98, 96);
-
-    strcpy(textbuf, "during the intro.");
-    textprint(30, 108, 96);
-
-    finalisemenu();
-    PL_SwapBuffers();
-    pressakey();
+    DTEXT("A bug in the Ken's Labyrinth 1.x");
+    DTEXT("welcome screen that appears before");
+    DTEXT("every stage caused an access violation");
+    DTEXT("which depending on which platform and");
+    DTEXT("build you're running could cause it");
+    DTEXT("to crash.");
 }
 
-void whatsnew411() {
-    drawmenu(320, 172, menu);
-
-    strcpy(textbuf,
-        "Version 4.1.1 Release");
-    textprint(30, 48, 80);
-
-    strcpy(textbuf, "Critical fix for Switch");
-    textprint(30, 58, 96);
-
-    strcpy(textbuf, "Versions above 4.0.0 were untested");
-    textprint(30, 76, 96);
-
-    strcpy(textbuf, "on the Nintendo Switch and it crashes");
-    textprint(30, 86, 96);
-
-    strcpy(textbuf, "immediately after the game launches.");
-    textprint(30, 96, 96);
-
-    strcpy(textbuf, "Now it will correctly use a 64 bit");
-    textprint(30, 106, 96);
-
-    strcpy(textbuf, "integer pointer instead of a 32 bit");
-    textprint(30, 116, 96);
-
-    strcpy(textbuf, "one.");
-    textprint(30, 126, 96);
-
-    strcpy(textbuf, "Sorry about that!");
-    textprint(30, 136, 96);
-
-    finalisemenu();
-    PL_SwapBuffers();
-    pressakey();
+void whatsnew412_p2(int xbase, int ybase) {
+    DTEXTC(80, "Version 4.1.2 Release");
+    DTEXT("This version also now uses double");
+    DTEXT("buffering everywhere instead of");
+    DTEXT("single buffering since this is no");
+    DTEXT("longer supported on modern GPUs.");
+    DTEXT("Nvidia cards will no longer flicker");
+    DTEXT("during the intro.");
 }
 
-void whatsnew410() {
-    drawmenu(320, 172, menu);
+void whatsnew411(int xbase, int ybase) {
+    DTEXTC(80, "Version 4.1.1 Release");
+    DTEXT("Critical fix for Switch");
 
-    strcpy(textbuf,
-           "Version 4.1.0 Release");
-    textprint(30, 48, 80);
+    ybase += 8;
 
-    strcpy(textbuf, "New port for macOS!");
-    textprint(30, 58, 96);
+    DTEXT("Versions above 4.0.0 were untested");
+    DTEXT("on the Nintendo Switch and it crashes");
+    DTEXT("immediately after the game launches.");
+    DTEXT("Now it will correctly use a 64 bit");
+    DTEXT("integer pointer instead of a 32 bit");
+    DTEXT("one.");
+    DTEXT("Sorry about that!");
 
-    strcpy(textbuf, "For the first time LAB3D/SDL");
-    textprint(30, 76, 96);
-
-    strcpy(textbuf, "has been ported to macOS.");
-    textprint(30, 86, 96);
-
-    strcpy(textbuf, "It is currently only available");
-    textprint(30, 96, 96);
-
-    strcpy(textbuf, "as an external download. Perhaps");
-    textprint(30, 106, 96);
-
-    strcpy(textbuf, "it will appear in the App Store");
-    textprint(30, 116, 96);
-
-    strcpy(textbuf, "later on if certain hurdles can be");
-    textprint(30, 126, 96);
-
-    strcpy(textbuf, "overcome including Xcode distribution");
-    textprint(30, 136, 96);
-
-    strcpy(textbuf, "issues and Apple reviewers.");
-    textprint(30, 146, 96);
-
-    finalisemenu();
-    PL_SwapBuffers();
-    pressakey();
 }
 
-void whatsnew401() {
-    drawmenu(320, 172, menu);
+void whatsnew410(int xbase, int ybase) {
+    DTEXTC(80, "Version 4.1.0 Release");
+    DTEXT("New port for macOS!");
 
-    strcpy(textbuf,
-           "Version 4.0.1 Release");
-    textprint(30, 48, 80);
+    ybase += 8;
 
-    strcpy(textbuf, "New enhanced multiplatform building!");
-    textprint(30, 58, 96);
-
-    strcpy(textbuf, "This new version has incorporated");
-    textprint(30, 76, 96);
-
-    strcpy(textbuf, "a modern build system generator called");
-    textprint(30, 86, 96);
-
-    strcpy(textbuf, "CMake. This makes it easy to compile");
-    textprint(30, 96, 96);
-
-    strcpy(textbuf, "for both Windows using Visual Studio");
-    textprint(30, 106, 96);
-
-    strcpy(textbuf, "& Linux. For the first time LAB3D/SDL");
-    textprint(30, 116, 96);
-
-    strcpy(textbuf, "is available to 64-bit Windows and");
-    textprint(30, 126, 96);
-
-    strcpy(textbuf, "includes the latest version of SDL");
-    textprint(30, 136, 96);
-
-    strcpy(textbuf, "which includes a bugfix for multi");
-    textprint(30, 146, 96);
-
-    strcpy(textbuf, "monitor setups. This paves the way for");
-    textprint(30, 156, 96);
-
-    strcpy(textbuf, "a macOS version in the future...");
-    textprint(30, 166, 96);
-
-    finalisemenu();
-    PL_SwapBuffers();
-    pressakey();
+    DTEXT("For the first time LAB3D/SDL");
+    DTEXT("has been ported to macOS.");
+    DTEXT("It is currently only available");
+    DTEXT("as an external download. Perhaps");
+    DTEXT("it will appear in the App Store");
+    DTEXT("later on if certain hurdles can be");
+    DTEXT("overcome including Xcode distribution");
+    DTEXT("issues and Apple reviewers.");
 }
 
-void whatsnew400() {
-    drawmenu(320, 172, menu);
+void whatsnew401(int xbase, int ybase) {
+    DTEXTC(80, "Version 4.0.1 Release");
+    DTEXT("New enhanced multiplatform building!");
 
-    strcpy(textbuf,
-           "Version 4.0.0 Release");
-    textprint(30, 48, 80);
+    ybase += 8;
 
-    strcpy(textbuf, "A brand new version has been released!");
-    textprint(30, 58, 96);
+    DTEXT("This new version has incorporated");
+    DTEXT("a modern build system generator called");
+    DTEXT("CMake. This makes it easy to compile");
+    DTEXT("for both Windows using Visual Studio");
+    DTEXT("& Linux. For the first time LAB3D/SDL");
+    DTEXT("is available to 64-bit Windows and");
+    DTEXT("includes the latest version of SDL");
+    DTEXT("which includes a bugfix for multi");
+    DTEXT("monitor setups. This paves the way for");
+    DTEXT("a macOS version in the future...");
 
-    strcpy(textbuf, "This is a major release and includes");
-    textprint(30, 76, 96);
-
-    strcpy(textbuf, "a launcher to run any version of the");
-    textprint(30, 86, 96);
-
-    strcpy(textbuf, "game and 3D stereoscopic mode put");
-    textprint(30, 96, 96);
-
-    strcpy(textbuf, "into the setup menu. Stereo mode on");
-    textprint(30, 106, 96);
-
-    strcpy(textbuf, "Nintendo Switch only currently works");
-    textprint(30, 116, 96);
-
-    strcpy(textbuf, "in docked mode. When playing Ken 1.0");
-    textprint(30, 126, 96);
-
-    strcpy(textbuf, "or 1.1 on Switch, load/save your game");
-    textprint(30, 136, 96);
-
-    strcpy(textbuf, "by using -/+. The 4 save slots are");
-    textprint(30, 146, 96);
-
-    strcpy(textbuf, "L,R,ZL and ZR.");
-    textprint(30, 156, 96);
-
-    finalisemenu();
-    PL_SwapBuffers();
-    pressakey();
 }
 
-void whatsnewkenslabyrinth2() {
-    drawmenu(320, 172, menu);
+void whatsnew400(int xbase, int ybase) {
+    DTEXTC(80, "Version 4.0.0 Release");
+    DTEXT("A brand new version has been released!");
 
-    strcpy(textbuf,
-           "Ken's Labyrinth II in development");
-    textprint(30, 48, 80);
+    ybase += 8;
 
-    strcpy(textbuf, "Incoming sequel to Ken's Labyrinth!");
-    textprint(30, 58, 96);
+    DTEXT("This is a major release and includes");
+    DTEXT("a launcher to run any version of the");
+    DTEXT("game and 3D stereoscopic mode put");
+    DTEXT("into the setup menu. Stereo mode on");
+    DTEXT("Nintendo Switch only currently works");
+    DTEXT("in docked mode. When playing Ken 1.0");
+    DTEXT("or 1.1 on Switch, load/save your game");
+    DTEXT("by using -/+. The 4 save slots are");
+    DTEXT("L,R,ZL and ZR.");
 
-    strcpy(textbuf, "After all these decades we will get");
-    textprint(30, 76, 96);
-
-    strcpy(textbuf, "to see a brand new installment to");
-    textprint(30, 86, 96);
-
-    strcpy(textbuf, "Ken's Labyrinth. Led by Ian M. Burton,");
-    textprint(30, 96, 96);
-
-    strcpy(textbuf, "he and his team are working hard to");
-    textprint(30, 106, 96);
-
-    strcpy(textbuf, "bring this project to life.");
-    textprint(30, 116, 96);
-
-    strcpy(textbuf, "Support the project on Patreon:");
-    textprint(30, 136, 96);
-
-    strcpy(textbuf, "www.patreon.com/user?u=17853987");
-    textprint(30, 146, 48);
-
-    strcpy(textbuf, "For updates on the project on Twitter:");
-    textprint(30, 166, 96);
-
-    strcpy(textbuf, "twitter.com/kenslabyrinthii");
-    textprint(30, 176, 48);
-
-    finalisemenu();
-    PL_SwapBuffers();
-    pressakey();
 }
+
+void whatsnewkenslabyrinth2(int xbase, int ybase) {
+    DTEXTC(80, "Ken's Labyrinth II in development");
+    DTEXT("Incoming sequel to Ken's Labyrinth!");
+
+    ybase += 8;
+
+    DTEXT("After all these decades we will get");
+    DTEXT("to see a brand new installment to");
+    DTEXT("Ken's Labyrinth. Led by Ian M. Burton,");
+    DTEXT("he and his team are working hard to");
+    DTEXT("bring this project to life.");
+
+    ybase += 10;
+
+    DTEXT("Support the project on Patreon:");
+    DTEXTC(48, "www.patreon.com/user?u=17853987");
+
+    ybase += 10;
+
+    DTEXT("For updates on the project on Twitter:");
+    DTEXTC(48, "twitter.com/kenslabyrinthii");
+}
+
+static text_drawfunc whatsnew_pages[] = {
+    whatsnew440,
+    whatsnew430,
+    whatsnew421,
+    whatsnew420,
+    whatsnew418,
+    whatsnew417,
+    whatsnew416,
+    whatsnew415,
+    whatsnew414,
+    whatsnew413,
+    whatsnew412,
+    whatsnew412_p2,
+    whatsnew411,
+    whatsnew410,
+    whatsnew401,
+    whatsnew400,
+    whatsnewkenslabyrinth2,
+    NULL
+};
+
+static int poll_menu_action() {
+    if (repeatkeydef(ACTION_MENU_UP1) || repeatkeydef(ACTION_MENU_UP2)) {
+        return ACTION_MENU_UP1;
+    }
+
+    if (repeatkeydef(ACTION_MENU_DOWN1) || repeatkeydef(ACTION_MENU_DOWN2)) {
+        return ACTION_MENU_DOWN1;
+    }
+
+    if (repeatkeydef(ACTION_MENU_SELECT1) ||
+        repeatkeydef(ACTION_MENU_SELECT2) ||
+        repeatkeydef(ACTION_MENU_SELECT3)) {
+        return ACTION_MENU_SELECT1;
+    }
+
+    if (repeatkeydef(ACTION_MENU_CANCEL)) {
+        return ACTION_MENU_CANCEL;
+    }
+
+    return -1;
+}
+
+static void whatsnew() {
+    int lastpage = -1;
+    int page = 0;
+    int npages = 0;
+    int done = 0;
+
+    while (whatsnew_pages[npages])
+        npages++;
+
+    clearkeydefstat(ACTION_MENU);
+    clearkeydefstat(ACTION_MENU_CANCEL);
+    clearkeydefstat(ACTION_MENU_SELECT1);
+    clearkeydefstat(ACTION_MENU_SELECT2);
+    clearkeydefstat(ACTION_MENU_SELECT3);
+    clearkeydefstat(ACTION_MENU_UP1);
+    clearkeydefstat(ACTION_MENU_UP2);
+    clearkeydefstat(ACTION_MENU_DOWN1);
+    clearkeydefstat(ACTION_MENU_DOWN2);
+
+    while (!done) {
+        if (page != lastpage) {
+            drawmenu(320, 172 + 20, menu);
+
+            whatsnew_pages[page](30, 36);
+
+            sprintf(textbuf, "Page %2d/%d", page + 1, npages);
+            textprint(30, 196, 34);
+
+            finalisemenu();
+            PL_SwapBuffers();
+
+            lastpage = page;
+        }
+
+        PollInputs();
+
+        switch (poll_menu_action()) {
+            case ACTION_MENU_UP1:
+                if (page > 0) {
+                    page--;
+                    ksayui(27);
+                }
+                break;
+
+            case ACTION_MENU_DOWN1:
+                if (whatsnew_pages[page + 1]) {
+                    page++;
+                    ksayui(27);
+                }
+                break;
+
+            case ACTION_MENU_SELECT1:
+                if (whatsnew_pages[page + 1]) {
+                    page++;
+                    ksayui(27);
+                } else {
+                    done = 1;
+                }
+                break;
+
+            case ACTION_MENU_CANCEL:
+                done = 1;
+                break;
+        }
+        PL_Delay(10);
+    }
+
+    ksayui(27);
+}
+
 
 void gamelaunchermenu() {
     int done=0,sel=0;
@@ -541,11 +403,12 @@ void gamelaunchermenu() {
     musicon();
 
     draw_ptr[++drawStackTopIndex] = draw_gamelaunchermenu;
- 
+
     while(!done) {
-        if ((sel = getselection(12,7,sel,9)) < 0)
-            done = 1;
-        else {
+        if ((sel = getselection(12,7,sel,9)) < 0) {
+            quitgame = 1;
+            quit();
+        } else {
             switch(sel) {
                 case 0:
                     /* Version 2.1 */
@@ -564,7 +427,7 @@ void gamelaunchermenu() {
                     break;
                 case 3:
                     /* Version 1.0 */
-                    lab3dversion = KENS_LABYRINTH_1_0; 
+                    lab3dversion = KENS_LABYRINTH_1_0;
                     done = 1;
                     break;
                 case 4:
@@ -573,22 +436,7 @@ void gamelaunchermenu() {
                     done = 1;
                     break;
                 case 5:
-                    whatsnew440();
-                    whatsnew430();
-                    whatsnew421();
-                    whatsnew420();
-                    whatsnew418();
-                    whatsnew417();
-                    whatsnew416();
-                    whatsnew415();
-                    whatsnew414();
-                    whatsnew413();
-                    whatsnew412();
-                    whatsnew411();
-                    whatsnew410();
-                    whatsnew401();
-                    whatsnew400();
-                    whatsnewkenslabyrinth2();
+                    whatsnew();
                     break;
                 case 6:
                     setupmenu(0);

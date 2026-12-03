@@ -1,6 +1,8 @@
 ﻿# CMakeList.txt : CMake project for lab3d-sdl
 #
-cmake_minimum_required (VERSION 3.26)
+cmake_minimum_required (VERSION 3.22...3.26)
+
+project(lab3d-sdl)
 
 include("${CMAKE_SOURCE_DIR}/version.cmake")
 
@@ -16,19 +18,22 @@ set(EXTERNAL_DIR ${CMAKE_SOURCE_DIR}/external)
 set(ICONS_DIR ${CMAKE_SOURCE_DIR}/icons)
 
 if (WIN32)
-  set(DIST_DIR ${CMAKE_SOURCE_DIR}/dist/windows)
+  set(DEFAULT_DIST_DIR ${CMAKE_SOURCE_DIR}/dist/windows)
 elseif (UNIX AND NOT APPLE)
-  set(DIST_DIR ${CMAKE_SOURCE_DIR}/dist/linux)
+  set(DEFAULT_DIST_DIR ${CMAKE_SOURCE_DIR}/dist/linux)
 elseif (APPLE)
-  set(DIST_DIR ${CMAKE_SOURCE_DIR}/dist/macOS)
+  set(DEFAULT_DIST_DIR ${CMAKE_SOURCE_DIR}/dist/macOS)
 endif ()
+
+set(DIST_DIR ${DEFAULT_DIST_DIR} CACHE STRING "Output directory")
+
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${DIST_DIR})
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_DEBUG ${DIST_DIR})
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE ${DIST_DIR})
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO ${DIST_DIR})
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_MINSIZEREL ${DIST_DIR})
-set(ENABLE_HIRES_TEXTURES ON CACHE BOOL "Enable hires textures? Do not turn on if building from Xcode")
 
+set(ENABLE_HIRES_TEXTURES ON CACHE BOOL "Enable hires textures? Do not turn on if building from Xcode")
 if (APPLE)
   set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "" FORCE)
   set(CMAKE_OSX_DEPLOYMENT_TARGET "12.4" CACHE STRING "Minimum macOS deployment version")
@@ -68,9 +73,18 @@ if (APPLE)
   set(MACOSX_LONG_VERSION_STRING "${MACOS_APP_VERSION}")
   set(MACOSX_BUNDLE_VERSION "${MACOS_APP_VERSION}")
   set(MACOSX_BUNDLE_ICON_FILE "${MACOS_APP_ICON_FILE}")
-  set(CMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM "2W56SCHJ6N" CACHE STRING "Apple Developer Team ID")
-  set(CMAKE_XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY "${MACOS_DEFAULT_CODE_SIGN_IDENTITY}" CACHE STRING "Apple Developer Code Sign Identity" FORCE)
-  set(CMAKE_XCODE_ATTRIBUTE_CODE_SIGN_STYLE "${MACOS_DEFAULT_CODE_SIGN_STYLE}" CACHE STRING "Apple Developer Code Sign Style" FORCE)
+  option(MACOS_ENABLE_CODE_SIGNING "Sign the macOS app bundle" ON)
+  if (MACOS_ENABLE_CODE_SIGNING)
+    set(CMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM "2W56SCHJ6N" CACHE STRING "Apple Developer Team ID")
+    set(CMAKE_XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY "${MACOS_DEFAULT_CODE_SIGN_IDENTITY}" CACHE STRING "Apple Developer Code Sign Identity" FORCE)
+    set(CMAKE_XCODE_ATTRIBUTE_CODE_SIGN_STYLE "${MACOS_DEFAULT_CODE_SIGN_STYLE}" CACHE STRING "Apple Developer Code Sign Style" FORCE)
+    set(MACOS_CODE_SIGNING_ALLOWED YES)
+  else ()
+    set(CMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM "" CACHE STRING "Apple Developer Team ID" FORCE)
+    set(CMAKE_XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY "" CACHE STRING "Apple Developer Code Sign Identity" FORCE)
+    set(CMAKE_XCODE_ATTRIBUTE_CODE_SIGN_STYLE "Manual" CACHE STRING "Apple Developer Code Sign Style" FORCE)
+    set(MACOS_CODE_SIGNING_ALLOWED NO)
+  endif ()
   set(APP_ICON_MACOSX ${ICONS_DIR}/ken.icns)
   set_source_files_properties(${APP_ICON_MACOSX} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
   configure_file(
@@ -79,8 +93,6 @@ if (APPLE)
     @ONLY
   )
 endif ()
-
-project(lab3d-sdl)
 
 configure_file (
   "${CMAKE_SOURCE_DIR}/buildconfig.h.in"
@@ -91,7 +103,6 @@ include_directories("${MAIN_INCLUDE_DIR}")
 include_directories("${MAIN_SOURCE_DIR}")
 include_directories("${EXTERNAL_DIR}/SDL2/include")
 include_directories("${EXTERNAL_DIR}/SDL2_image/include")
-include_directories("${EXTERNAL_DIR}/zlib/include")
 
 file(GLOB LAB3D_PROJECT_INCLUDES
   ${MAIN_INCLUDE_DIR}/*.h
@@ -100,6 +111,7 @@ file(GLOB LAB3D_PROJECT_INCLUDES
 file(GLOB LAB3D_PROJECT_SOURCES
   ${MAIN_SOURCE_DIR}/adlibemu.c
   ${MAIN_SOURCE_DIR}/demo.c
+  ${MAIN_SOURCE_DIR}/fileio.c
   ${MAIN_SOURCE_DIR}/graphx.c
   ${MAIN_SOURCE_DIR}/init.c
   ${MAIN_SOURCE_DIR}/lab3d.c
@@ -130,6 +142,7 @@ if (APPLE)
   endforeach ()
   set(RESOURCE_FILES
   ${ICONS_DIR}/ken.bmp
+  ${ICONS_DIR}/ken.png
   ${CMAKE_SOURCE_DIR}/ksmmidi.txt
   )
   set_source_files_properties(
@@ -159,29 +172,40 @@ if (ENABLE_HIRES_TEXTURES)
   target_compile_definitions(${KEN_EXE_NAME} PUBLIC ENABLE_HIRES_TEXTURES)
 endif ()
 
+if (CMAKE_GENERATOR_PLATFORM)
+  set(TOOLCHAIN_PLATFORM ${CMAKE_GENERATOR_PLATFORM})
+endif()
+
 if (WIN32)
-  if (CMAKE_GENERATOR_PLATFORM STREQUAL "ARM64")
-    target_link_libraries(${KEN_EXE_NAME} ${EXTERNAL_DIR}/SDL2/lib/ARM64/SDL2.lib)
+  option(ZLIB_BUILD_TESTING "Enable Zlib Examples as tests" OFF)
+  option(ZLIB_BUILD_SHARED "Enable building zlib shared library" OFF)
+  option(ZLIB_BUILD_STATIC "Enable building zlib static library" ON)
+  option(ZLIB_INSTALL "Enable installation of zlib" OFF)
+
+  add_subdirectory("${EXTERNAL_DIR}/zlib" "${PROJECT_BINARY_DIR}/zlib")
+  if (TOOLCHAIN_PLATFORM STREQUAL "ARM64")
     target_link_libraries(${KEN_EXE_NAME} ${EXTERNAL_DIR}/SDL2/lib/ARM64/SDL2main.lib)
+    target_link_libraries(${KEN_EXE_NAME} ${EXTERNAL_DIR}/SDL2/lib/ARM64/SDL2.lib)
     target_link_libraries(${KEN_EXE_NAME} ${EXTERNAL_DIR}/SDL2_image/lib/ARM64/SDL2_image.lib)
-    target_link_libraries(${KEN_EXE_NAME} ${EXTERNAL_DIR}/zlib/lib/ARM64/zlibstatic.lib)
-  elseif (CMAKE_GENERATOR_PLATFORM STREQUAL "x64")
-    target_link_libraries(${KEN_EXE_NAME} ${EXTERNAL_DIR}/SDL2/lib/x64/SDL2.lib)
+  elseif (TOOLCHAIN_PLATFORM STREQUAL "x64")
     target_link_libraries(${KEN_EXE_NAME} ${EXTERNAL_DIR}/SDL2/lib/x64/SDL2main.lib)
+    target_link_libraries(${KEN_EXE_NAME} ${EXTERNAL_DIR}/SDL2/lib/x64/SDL2.lib)
     target_link_libraries(${KEN_EXE_NAME} ${EXTERNAL_DIR}/SDL2_image/lib/x64/SDL2_image.lib)
-    target_link_libraries(${KEN_EXE_NAME} ${EXTERNAL_DIR}/zlib/lib/x64/zlibstat.lib)
   else ()
-    target_link_libraries(${KEN_EXE_NAME} ${EXTERNAL_DIR}/SDL2/lib/x86/SDL2.lib)
     target_link_libraries(${KEN_EXE_NAME} ${EXTERNAL_DIR}/SDL2/lib/x86/SDL2main.lib)
+    target_link_libraries(${KEN_EXE_NAME} ${EXTERNAL_DIR}/SDL2/lib/x86/SDL2.lib)
     target_link_libraries(${KEN_EXE_NAME} ${EXTERNAL_DIR}/SDL2_image/lib/x86/SDL2_image.lib)
-    target_link_libraries(${KEN_EXE_NAME} ${EXTERNAL_DIR}/zlib/lib/x86/zlib.lib)
   endif ()
+
+  target_link_libraries(${KEN_EXE_NAME} zlibstatic)
 
   find_package(OpenGL REQUIRED)
   target_link_libraries(${KEN_EXE_NAME} opengl32)
   target_link_libraries(${KEN_EXE_NAME} glu32)
   target_link_libraries(${KEN_EXE_NAME} winmm)
-  set_target_properties(${KEN_EXE_NAME} PROPERTIES LINK_FLAGS "/NODEFAULTLIB:library")
+  if (MSVC)
+    set_target_properties(${KEN_EXE_NAME} PROPERTIES LINK_FLAGS "/NODEFAULTLIB:library")
+  endif ()
 elseif (UNIX AND NOT APPLE)
   target_link_libraries(${KEN_EXE_NAME} GL)
   target_link_libraries(${KEN_EXE_NAME} GLU)
@@ -386,7 +410,7 @@ elseif (APPLE)
           "${MACOS_APP_BUNDLE}"
     )
   endif ()
-  set_target_properties(${KEN_EXE_NAME} PROPERTIES 
+  set_target_properties(${KEN_EXE_NAME} PROPERTIES
     XCODE_ATTRIBUTE_ONLY_ACTIVE_ARCH[variant=Debug] YES
     XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${MACOSX_BUNDLE_GUI_IDENTIFIER}"
     XCODE_ATTRIBUTE_LD_RUNPATH_SEARCH_PATHS "@executable_path/../Frameworks"
@@ -394,7 +418,8 @@ elseif (APPLE)
     XCODE_ATTRIBUTE_INSTALL_PATH "/Applications"
     XCODE_ATTRIBUTE_SKIP_INSTALL NO
     XCODE_ATTRIBUTE_ENABLE_LIBRARY_VALIDATION NO
-    XCODE_EMBED_FRAMEWORKS_CODE_SIGN_ON_COPY YES
+    XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED "${MACOS_CODE_SIGNING_ALLOWED}"
+    XCODE_EMBED_FRAMEWORKS_CODE_SIGN_ON_COPY "${MACOS_CODE_SIGNING_ALLOWED}"
     XCODE_EMBED_FRAMEWORKS_REMOVE_HEADERS_ON_COPY YES
     BUNDLE TRUE
     MACOSX_BUNDLE TRUE
@@ -421,13 +446,13 @@ elseif (APPLE)
   endif ()
 endif ()
 
-if (MSVC)
-  if (CMAKE_GENERATOR_PLATFORM STREQUAL "ARM64")
+if (WIN32)
+  if (TOOLCHAIN_PLATFORM STREQUAL "ARM64")
     add_custom_command(TARGET ${KEN_EXE_NAME} POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${EXTERNAL_DIR}/SDL2/lib/ARM64/SDL2.dll" $<TARGET_FILE_DIR:${KEN_EXE_NAME}>)
     add_custom_command(TARGET ${KEN_EXE_NAME} POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${EXTERNAL_DIR}/SDL2_image/lib/ARM64/SDL2_image.dll" $<TARGET_FILE_DIR:${KEN_EXE_NAME}>)
     add_custom_command(TARGET ${KEN_EXE_NAME} POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${EXTERNAL_DIR}/SDL2_image/lib/ARM64/tiff.dll" $<TARGET_FILE_DIR:${KEN_EXE_NAME}>)
     add_custom_command(TARGET ${KEN_EXE_NAME} POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${EXTERNAL_DIR}/SDL2_image/lib/ARM64/webp.dll" $<TARGET_FILE_DIR:${KEN_EXE_NAME}>)
-  elseif (CMAKE_GENERATOR_PLATFORM STREQUAL "x64")
+  elseif (TOOLCHAIN_PLATFORM STREQUAL "x64")
     add_custom_command(TARGET ${KEN_EXE_NAME} POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${EXTERNAL_DIR}/SDL2/lib/x64/SDL2.dll" $<TARGET_FILE_DIR:${KEN_EXE_NAME}>)
     add_custom_command(TARGET ${KEN_EXE_NAME} POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${EXTERNAL_DIR}/SDL2_image/lib/x64/SDL2_image.dll" $<TARGET_FILE_DIR:${KEN_EXE_NAME}>)
     add_custom_command(TARGET ${KEN_EXE_NAME} POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${EXTERNAL_DIR}/SDL2_image/lib/x64/libpng16-16.dll" $<TARGET_FILE_DIR:${KEN_EXE_NAME}>)
@@ -446,9 +471,10 @@ if (MSVC)
   endif ()
 endif ()
 
-if (NOT APPLE) 
+if (NOT APPLE)
   file(COPY ${CMAKE_SOURCE_DIR}/gamedata DESTINATION ${DIST_DIR})
   file(COPY ${ICONS_DIR}/ken.bmp DESTINATION ${DIST_DIR})
+  file(COPY ${ICONS_DIR}/ken.png DESTINATION ${DIST_DIR})
   file(COPY ${CMAKE_SOURCE_DIR}/ksmmidi.txt DESTINATION ${DIST_DIR})
 endif ()
 
@@ -458,17 +484,18 @@ if (UNIX AND NOT APPLE)
   install(TARGETS ${KEN_EXE_NAME}
     RUNTIME DESTINATION bin
   )
-  
+
   # Install game data files
   install(DIRECTORY ${CMAKE_SOURCE_DIR}/gamedata/
     DESTINATION share/ken/gamedata
-    FILES_MATCHING 
+    FILES_MATCHING
     PATTERN "*"
   )
-  
+
   # Install additional files
-  install(FILES 
+  install(FILES
     ${ICONS_DIR}/ken.bmp
+    ${ICONS_DIR}/ken.png
     ${CMAKE_SOURCE_DIR}/ksmmidi.txt
     DESTINATION share/ken
   )
@@ -487,7 +514,7 @@ if (UNIX AND NOT APPLE)
   set(CPACK_PACKAGE_VERSION "${CPACK_PACKAGE_VERSION_MAJOR}.${CPACK_PACKAGE_VERSION_MINOR}.${CPACK_PACKAGE_VERSION_PATCH}")
   set(CPACK_PACKAGE_CONTACT "cameronscottarmstrong@gmail.com")
   set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/sacredbanana/lab3d-sdl")
-  
+
   # Debian-specific settings
   set(CPACK_GENERATOR "DEB")
   set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Cameron Armstrong <cameronscottarmstrong@gmail.com>")
@@ -497,10 +524,10 @@ if (UNIX AND NOT APPLE)
   set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "")
   set(CPACK_DEBIAN_PACKAGE_SUGGESTS "")
   set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
-  
+
   # Package file naming
   set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}_${CPACK_PACKAGE_VERSION}_${CMAKE_SYSTEM_PROCESSOR}")
-  
+
   # Add desktop entry
   configure_file(
     "${CMAKE_SOURCE_DIR}/kens-labyrinth.desktop.in"
@@ -510,12 +537,12 @@ if (UNIX AND NOT APPLE)
   install(FILES "${CMAKE_BINARY_DIR}/kens-labyrinth.desktop"
     DESTINATION share/applications
   )
-  
+
   # Add icon for desktop entry
   install(FILES "${ICONS_DIR}/ken-128.png"
     DESTINATION share/pixmaps
     RENAME lab3d-sdl.png
   )
-  
+
   include(CPack)
-endif () 
+endif ()

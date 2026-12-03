@@ -1,0 +1,8 @@
+# Check in all text files as text, and convert CRLF to LF on commit.
+# Files will be checked out as LF or CRLF depending on your platform and 
+# Git configuration (core.autocrlf, core.eol).
+* text=auto
+
+# Exclude anything in the gamedata and external directories from line ending conversion.
+/gamedata/** -eol
+/external/** -eol

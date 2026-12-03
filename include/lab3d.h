@@ -1,4 +1,5 @@
 #include "buildconfig.h"
+#include "fileio.h"
 
 #ifdef __APPLE__
 #include <CoreFoundation/CoreFoundation.h>
@@ -51,8 +52,12 @@
 
 #ifdef WIN32
 #include "mmsystem.h"
+#ifndef S_IRGRP
 #define S_IRGRP 0
+#endif
+#ifndef S_IROTH
 #define S_IROTH 0
+#endif
 #else
 #ifdef USE_OSS
 #include "linux/soundcard.h"
@@ -252,7 +257,7 @@
 #define TRACE(fmt,...) printf("%s: " fmt "\n", __PRETTY_FUNCTION__, ## __VA_ARGS__)
 #endif
 
-#ifdef _MSC_VER 
+#ifdef _MSC_VER
 #define S_ISDIR(mode)  (((mode) & S_IFMT) == S_IFDIR)
 #define strncasecmp _strnicmp
 #define strcasecmp _stricmp
@@ -521,9 +526,7 @@ EXTERN K_INT16 vel, mxvel, myvel, svel, maxvel;
 EXTERN K_INT16 posz, hvel, lastunlock, lastshoot, saidwelcome;
 EXTERN K_UINT16 convavailpages, convwalls;
 EXTERN unsigned char gamehead[8][27], gamexist[8];
-EXTERN K_INT16 legacyload;
-EXTERN char gameroot[512], filepath[1024], filepathUpper[512];
-void game_data_path(char *out, size_t size, const char *name);
+EXTERN char filepath[1024], filepathUpper[512];
 EXTERN K_INT16 texturecreationneeded;
 EXTERN int stereo;
 EXTERN int mouseverticalmovement;
@@ -588,9 +591,10 @@ void initialize();
 void initmemory();
 void initvideo();
 void initaudio();
-void initgraphics(int showlogos);
+void initgraphics(int showlogos, int load_replacements);
 void inittablesandsettings();
-void initgameversion();
+void initgameversion(lab3dversion_t version);
+lab3dversion_t detectgameversion();
 void freememory();
 void clearimgcache();
 void resetaudio();
@@ -852,7 +856,7 @@ EXTERN int menuleft, menutop, menuwidth, menuheight, menuing;
 EXTERN GLfloat redfactor, bluefactor, greenfactor;
 
 /* Shall we go fullscreen? */
-EXTERN int fullscreen;
+EXTERN int fullscreen, override_fullscreen;
 
 /* Filtering modes. */
 EXTERN GLint fullfilter, partialfilter, anisotropic;
@@ -888,6 +892,8 @@ unsigned char readmouse(int* x, int* y);
 void quit();
 void loadsettings();
 void savesettings();
+void set_window_resolution_override(int width, int height);
+void set_virtual_resolution_override(float width, float height);
 void configure();
 void configure_screen_size();
 void reset_dsp();
@@ -899,8 +905,11 @@ void drawinputbox();
 int getkeydefstat(int keydef);
 int getkeydefstatlock(int keydef);
 void clearkeydefstat(int keydef);
+int repeatkeydef(int keydef);
 int getkeypressure(int keydef, int pressval, int runpressval);
 void fatal_error(const char* fmt, ...);
+// Calls fatal_error("out of memory") if ptr is NULL
+void* alloc_check(void* ptr);
 int newkeystatus(int key);
 void setnewkeystatus(int key, int val);
 int get_pckey(PL_Keycode key);
@@ -908,6 +917,10 @@ int read_ini(FILE* input, char* buf, int buflen, char** keyp, char** valp, int* 
 int get_enum(char* str, enumpair* cur);
 int smooth_input(int, int, int, int);
 void setup_stereo(int);
+
+#define malloc_check(n) alloc_check(malloc(n))
+#define calloc_check(n, s) alloc_check(calloc(n, s))
+#define strdup_check(n) alloc_check(strdup(n))
 
 #define JOY_FLAG_NEG  0x40000000
 #define JOY_FLAG_AXIS 0x20000000
@@ -928,17 +941,21 @@ EXTERN int keyspressed[128];
 EXTERN int musicvolume, soundvolume;
 EXTERN int channels;
 K_INT16 ksaystereo(K_UINT16 filenum, K_UINT16 x, K_UINT16 y);
-#if PL_BYTEORDER == PL_LIL_ENDIAN
-#define readLE16 read
-#define readLE32 read
-#define writeLE16 write
-#define writeLE32 write
-#else
-ssize_t readLE16(int fd, void* buf, size_t count);
-ssize_t readLE32(int fd, void* buf, size_t count);
-ssize_t writeLE16(int fd, void* buf, size_t count);
-ssize_t writeLE32(int fd, void* buf, size_t count);
-#endif
+
+// Read from file descriptor, checking for errors. If an error occurs, it calls fatal_error. Returns the number of bytes read, or 0 on EOF.
+int read_check(int fd, void *buf, size_t count);
+
+// Read from file descriptor, ensuring that the requested number of bytes is read.
+// If EOF is reached before reading the requested number of bytes, it calls fatal_error.
+int read_check_trunc(int fd, void *buf, size_t count);
+
+// Write to file descriptor, checking for errors. If an error occurs, it calls fatal_error.
+int write_check(int fd, const void *buf, size_t count);
+
+int readLE16(int fd, void* buf, size_t count);
+int readLE32(int fd, void* buf, size_t count);
+int writeLE16(int fd, void* buf, size_t count);
+int writeLE32(int fd, void* buf, size_t count);
 K_INT32 readlong(unsigned char* t);
 void writelong(unsigned char* t, K_INT32 v);
 K_UINT16 readshort(unsigned char* t);
@@ -996,13 +1013,8 @@ EXTERN GLint colourformat;
 EXTERN int debugmode;
 
 /* LAB3D version to emulate (0 = v2.1 (Epic reg.), 1 = v1.1 (AdvSys reg.)). */
-EXTERN enum {
-    KENS_LABYRINTH_1_0,
-    KENS_LABYRINTH_1_1,
-    KENS_LABYRINTH_2_0,
-    KENS_LABYRINTH_2_1,
-    WALKEN              /* 1992 pre-release of v1.0, see src/walken.c */
-} lab3dversion;
+EXTERN lab3dversion_t lab3dversion;
+
 
 /* Things that aren't constants anymore really... */
 EXTERN int rnumwalls;

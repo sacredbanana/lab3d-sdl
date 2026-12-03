@@ -174,6 +174,16 @@ static inline void ftol (float f, int *a) { (*a) = (int)f; }
 
 #endif
 
+static inline uint32_t float_bits(float f)
+{
+	union
+	{
+		float f;
+		uint32_t bits;
+	} value = { f };
+	return value.bits;
+}
+
 #define ctc ((celltype *)c)      //A rare attempt to make code easier to read!
 void docell4 (void *c, float modulator) { }
 void docell3 (void *c, float modulator)
@@ -190,7 +200,7 @@ void docell2 (void *c, float modulator)
 
 	ftol(ctc->t+modulator,&i);
 
-	if (*(int *)&ctc->amp <= 0x37800000)
+	if (float_bits(ctc->amp) <= 0x37800000u)
 	{
 		ctc->amp = 0;
 		ctc->cellfunc = docell4;
@@ -206,7 +216,7 @@ void docell1 (void *c, float modulator)
 
 	ftol(ctc->t+modulator,&i);
 
-	if ((*(int *)&ctc->amp) <= (*(int *)&ctc->sustain))
+	if (float_bits(ctc->amp) <= float_bits(ctc->sustain))
 	{
 		if (ctc->flags&32)
 		{
@@ -229,7 +239,7 @@ void docell0 (void *c, float modulator)
 	ftol(ctc->t+modulator,&i);
 
 	ctc->amp = ((ctc->a3*ctc->amp + ctc->a2)*ctc->amp + ctc->a1)*ctc->amp + ctc->a0;
-	if ((*(int *)&ctc->amp) > 0x3f800000)
+	if (float_bits(ctc->amp) > 0x3f800000u)
 	{
 		ctc->amp = 1;
 		ctc->cellfunc = docell1;
@@ -247,12 +257,12 @@ static float attackconst[4] = {1/2.82624,1/2.25280,1/1.88416,1/1.59744};
 static float decrelconst[4] = {1/39.28064,1/31.41608,1/26.17344,1/22.44608};
 void cellon (int i, int j, celltype *c, unsigned char iscarrier)
 {
-	int frn, oct, toff, t;
+	int frn, oct, toff;
 	float f;
 
 	frn = ((((int)adlibreg[i+0xb0])&3)<<8) + (int)adlibreg[i+0xa0];
 	oct = ((((int)adlibreg[i+0xb0])>>2)&7);
-	toff = (oct<<1) + ((frn>>9)&((frn>>8)|((adlibreg[8]>>6)&1^1)));
+	toff = (oct<<1) + ((frn>>9)&((frn>>8)|(((adlibreg[8]>>6)&1)^1)));
 	if (!(adlibreg[j+0x20]&16)) toff >>= 2;
 
 	f = pow(2.0,(adlibreg[j+0x60]>>4)+(toff>>2)-1)*attackconst[toff&3]*recipsamp;
@@ -293,7 +303,6 @@ static int initfirstime = 0;
 void adlibinit (int dasamplerate, int danumspeakers, int dabytespersample)
 {
 	int i, j, frn, oct;
-	float f;
 
 	memset((void *)adlibreg,0,sizeof(adlibreg));
 	memset((void *)cell,0,sizeof(celltype)*MAXCELLS);

@@ -894,7 +894,7 @@ void oldmain(void)
             }
             if (moustat == 0)
                 bstatus|=readmouse(&mousx,&mousy);
-                
+
                  if (!mouseverticalmovement)
                     mousy = 0;
 
@@ -2248,11 +2248,18 @@ void olddrawlife(void)
     oldlife = life;
 }
 
+#define _CHECK_READ(func, fil, buf, count) expect = count; numread = func(fil, buf, expect); if (numread < expect) goto truncated
+#define CHECK_READ(fil, buf, count) _CHECK_READ(read_check, fil, buf, count)
+#define CHECK_READ_LE16(fil, buf, count) _CHECK_READ(readLE16, fil, buf, count)
+#define CHECK_READ_LE32(fil, buf, count) _CHECK_READ(readLE32, fil, buf, count)
+
 K_INT16 oldloadgame(K_INT16 gamenum)
 {
     char filename[20];
     K_INT16 i;
     int fil;
+    size_t expect;
+    int numread;
     unsigned char t;
 
     filename[0] = 'S', filename[1] = 'A', filename[2] = 'V';
@@ -2260,96 +2267,97 @@ K_INT16 oldloadgame(K_INT16 gamenum)
     filename[6] = 'E', filename[7] = gamenum+48;
     filename[8] = '.', filename[9] = 'D', filename[10] = 'A';
     filename[11] = 'T', filename[12] = 0;
-    sprintf(filepathUpper, "%s%s", gameroot, filename);
-    if((fil=open(filepathUpper,O_BINARY|O_RDONLY,
-                 S_IWRITE|S_IREAD|S_IRGRP|S_IROTH))==-1) {
+    fil = fileio_open(filename, O_BINARY|O_RDONLY,
+                     S_IWRITE|S_IREAD|S_IRGRP|S_IROTH, FIO_USER | FIO_ASSET);
+    if(fil==-1) {
         filename[0] = 's', filename[1] = 'a', filename[2] = 'v';
         filename[3] = 'g', filename[4] = 'a', filename[5] = 'm';
         filename[6] = 'e', filename[7] = gamenum+48;
         filename[8] = '.', filename[9] = 'd', filename[10] = 'a';
         filename[11] = 't', filename[12] = 0;
-        sprintf(filepath, "%s%s", gameroot, filename);
-        if((fil=open(filepath,O_BINARY|O_RDONLY,
-                     S_IWRITE|S_IREAD|S_IRGRP|S_IROTH))==-1)
+        if((fil=fileio_open(filename,O_BINARY|O_RDONLY,
+                           S_IWRITE|S_IREAD|S_IRGRP|S_IROTH, FIO_USER | FIO_ASSET))==-1)
             return(-1);
     }
-    readLE16(fil,&board[0][0],8192);
-    read(fil,&mboard[0][0],4096);
-    readLE16(fil,&boardnum,2);
-    readLE16(fil,&life,2);
-    readLE16(fil,&death,2);
-    readLE16(fil,&lifevests,2);
-    readLE16(fil,&lightnings,2);
-    readLE16(fil,&firepowers[0],6);
-    readLE16(fil,&bulchoose,2);
-    readLE16(fil,&keys[0],4);
-    if (lab3dversion==KENS_LABYRINTH_1_1)
-        readLE16(fil,&coins,2);
-    readLE16(fil,&compass,2);
-    readLE16(fil,&cheated,2);
-    readLE16(fil,&heatpos,2);
-    readLE16(fil,&fanpos,2);
-    readLE16(fil,&warpos,2);
-    if (lab3dversion==KENS_LABYRINTH_1_1)
-        readLE16(fil,&kenpos2,2);
-    readLE16(fil,&kenpos,2);
-    readLE16(fil,&ballpos,2);
-    readLE16(fil,&rogermode,2);
-    readLE16(fil,&statusbar,2);
-    readLE16(fil,&statusbargoal,2);
-    readLE16(fil,&posx,2);
-    readLE16(fil,&posy,2);
-    readLE16(fil,&posz,2);
-    readLE16(fil,&ang,2);
-    readLE16(fil,&startx,2);
-    readLE16(fil,&starty,2);
-    readLE16(fil,&startang,2);
-    readLE16(fil,&angvel,2);
-    readLE16(fil,&vel,2);
-    readLE16(fil,&mxvel,2);
-    readLE16(fil,&myvel,2);
-    readLE16(fil,&svel,2);
-    readLE16(fil,&hvel,2);
-    readLE16(fil,&oldposx,2);
-    readLE16(fil,&oldposy,2);
-    readLE16(fil,&bulnum,2);
-    readLE16(fil,&bulang[0],bulnum<<1);
-    readLE16(fil,&bulkind[0],bulnum<<1);
-    readLE16(fil,&bulx[0],bulnum<<1);
-    readLE16(fil,&buly[0],bulnum<<1);
-    readLE32(fil,&bulstat[0],bulnum<<2);
-    readLE32(fil,&lastbulshoot,4);
-    readLE16(fil,&mnum,2);
-    readLE16(fil,&mposx[0],mnum<<1);
-    readLE16(fil,&mposy[0],mnum<<1);
-    readLE16(fil,&mgolx[0],mnum<<1);
-    readLE16(fil,&mgoly[0],mnum<<1);
-    readLE16(fil,&moldx[0],mnum<<1);
-    readLE16(fil,&moldy[0],mnum<<1);
+    CHECK_READ_LE16(fil,(void *)board,8192);
+    CHECK_READ(fil,(void *)mboard,4096);
+    CHECK_READ_LE16(fil,&boardnum,2);
+    CHECK_READ_LE16(fil,&life,2);
+    CHECK_READ_LE16(fil,&death,2);
+    CHECK_READ_LE16(fil,&lifevests,2);
+    CHECK_READ_LE16(fil,&lightnings,2);
+    CHECK_READ_LE16(fil,&firepowers[0],6);
+    CHECK_READ_LE16(fil,&bulchoose,2);
+    CHECK_READ_LE16(fil,&keys[0],4);
+    if (lab3dversion==KENS_LABYRINTH_1_1) {
+        CHECK_READ_LE16(fil,&coins,2);
+    }
+    CHECK_READ_LE16(fil,&compass,2);
+    CHECK_READ_LE16(fil,&cheated,2);
+    CHECK_READ_LE16(fil,&heatpos,2);
+    CHECK_READ_LE16(fil,&fanpos,2);
+    CHECK_READ_LE16(fil,&warpos,2);
+    if (lab3dversion==KENS_LABYRINTH_1_1) {
+        CHECK_READ_LE16(fil,&kenpos2,2);
+    }
+    CHECK_READ_LE16(fil,&kenpos,2);
+    CHECK_READ_LE16(fil,&ballpos,2);
+    CHECK_READ_LE16(fil,&rogermode,2);
+    CHECK_READ_LE16(fil,&statusbar,2);
+    CHECK_READ_LE16(fil,&statusbargoal,2);
+    CHECK_READ_LE16(fil,&posx,2);
+    CHECK_READ_LE16(fil,&posy,2);
+    CHECK_READ_LE16(fil,&posz,2);
+    CHECK_READ_LE16(fil,&ang,2);
+    CHECK_READ_LE16(fil,&startx,2);
+    CHECK_READ_LE16(fil,&starty,2);
+    CHECK_READ_LE16(fil,&startang,2);
+    CHECK_READ_LE16(fil,&angvel,2);
+    CHECK_READ_LE16(fil,&vel,2);
+    CHECK_READ_LE16(fil,&mxvel,2);
+    CHECK_READ_LE16(fil,&myvel,2);
+    CHECK_READ_LE16(fil,&svel,2);
+    CHECK_READ_LE16(fil,&hvel,2);
+    CHECK_READ_LE16(fil,&oldposx,2);
+    CHECK_READ_LE16(fil,&oldposy,2);
+    CHECK_READ_LE16(fil,&bulnum,2);
+    CHECK_READ_LE16(fil,&bulang[0],bulnum<<1);
+    CHECK_READ_LE16(fil,&bulkind[0],bulnum<<1);
+    CHECK_READ_LE16(fil,&bulx[0],bulnum<<1);
+    CHECK_READ_LE16(fil,&buly[0],bulnum<<1);
+    CHECK_READ_LE32(fil,&bulstat[0],bulnum<<2);
+    CHECK_READ_LE32(fil,&lastbulshoot,4);
+    CHECK_READ_LE16(fil,&mnum,2);
+    CHECK_READ_LE16(fil,&mposx[0],mnum<<1);
+    CHECK_READ_LE16(fil,&mposy[0],mnum<<1);
+    CHECK_READ_LE16(fil,&mgolx[0],mnum<<1);
+    CHECK_READ_LE16(fil,&mgoly[0],mnum<<1);
+    CHECK_READ_LE16(fil,&moldx[0],mnum<<1);
+    CHECK_READ_LE16(fil,&moldy[0],mnum<<1);
     for(i=0;i<mnum;i++) {
-        read(fil,&t,1);
+        CHECK_READ(fil,&t,1);
         mstat[i]=t;
     }
-    readLE16(fil,&mshock[0],mnum<<1);
-    read(fil,&mshot[0],mnum);
-    readLE16(fil,&doorx,2);
-    readLE16(fil,&doory,2);
-    readLE16(fil,&doorstat,2);
-    read(fil,&numwarps,1);
-    read(fil,&justwarped,1);
-    read(fil,&xwarp[0],numwarps);
-    read(fil,&ywarp[0],numwarps);
-    readLE32(fil,&totalclock,4);
-    readLE32(fil,&scoreclock,4);
-    readLE32(fil,&scorecount,4);
+    CHECK_READ_LE16(fil,&mshock[0],mnum<<1);
+    CHECK_READ(fil,&mshot[0],mnum);
+    CHECK_READ_LE16(fil,&doorx,2);
+    CHECK_READ_LE16(fil,&doory,2);
+    CHECK_READ_LE16(fil,&doorstat,2);
+    CHECK_READ(fil,&numwarps,1);
+    CHECK_READ(fil,&justwarped,1);
+    CHECK_READ(fil,&xwarp[0],numwarps);
+    CHECK_READ(fil,&ywarp[0],numwarps);
+    CHECK_READ_LE32(fil,&totalclock,4);
+    CHECK_READ_LE32(fil,&scoreclock,4);
+    CHECK_READ_LE32(fil,&scorecount,4);
     ototclock = totalclock;
-    readLE32(fil,&purpletime,4);
-    readLE32(fil,&greentime,4);
-    readLE32(fil,&capetime[0],8);
-    read(fil,&hiscorenam[0],16);
-    read(fil,&hiscorenamstat,1);
+    CHECK_READ_LE32(fil,&purpletime,4);
+    CHECK_READ_LE32(fil,&greentime,4);
+    CHECK_READ_LE32(fil,&capetime[0],8);
+    CHECK_READ(fil,&hiscorenam[0],16);
+    CHECK_READ(fil,&hiscorenamstat,1);
     musicoff();
-    readLE32(fil,&musicstatus,4);
+    CHECK_READ_LE32(fil,&musicstatus,4);
     if (musicstatus != 0)
     {
         filename[0] = 'L', filename[1] = 'A', filename[2] = 'B';
@@ -2359,12 +2367,12 @@ K_INT16 oldloadgame(K_INT16 gamenum)
         loadmusic(filename);
         musicon();
     }
-    readLE16(fil,(K_INT16*)(&clockspeed),2);
-    readLE32(fil,&count,4);
-    readLE32(fil,&countstop,4);
-    readLE16(fil,&nownote,2);
-    readLE32(fil,&chanage,18<<2);
-    read(fil,&chanfreq,18);
+    CHECK_READ_LE16(fil,(K_INT16*)(&clockspeed),2);
+    CHECK_READ_LE32(fil,&count,4);
+    CHECK_READ_LE32(fil,&countstop,4);
+    CHECK_READ_LE16(fil,&nownote,2);
+    CHECK_READ_LE32(fil,&chanage,18<<2);
+    CHECK_READ(fil,&chanfreq,18);
     close(fil);
     for(i=0;i<4096;i++)
         walseg[79][i]=*(((K_INT16 *)board)+i)&255;
@@ -2394,6 +2402,10 @@ K_INT16 oldloadgame(K_INT16 gamenum)
     oldstatusbaralldraw();
     fade(63);
     return 0;
+
+    truncated:
+    fatal_error("Error reading %s: expected %zu bytes, got %d", filename, expect, numread);
+    return -1;
 }
 
 K_INT16 oldsavegame(K_INT16 gamenum)
@@ -2408,21 +2420,18 @@ K_INT16 oldsavegame(K_INT16 gamenum)
     filename[6] = 'e', filename[7] = gamenum+48;
     filename[8] = '.', filename[9] = 'd', filename[10] = 'a';
     filename[11] = 't', filename[12] = 0;
-    sprintf(filepath, "%s%s", gameroot, filename);
-    unlink(filepath);
+    fileio_unlink(filename, FIO_USER);
 
     filename[0] = 'S', filename[1] = 'A', filename[2] = 'V';
     filename[3] = 'G', filename[4] = 'A', filename[5] = 'M';
     filename[6] = 'E', filename[7] = gamenum+48;
     filename[8] = '.', filename[9] = 'D', filename[10] = 'A';
     filename[11] = 'T', filename[12] = 0;
-    sprintf(filepathUpper, "%s%s", gameroot, filename);
-
-    if((fil=open(filepathUpper,O_BINARY|O_CREAT|O_WRONLY,
-                 S_IWRITE|S_IREAD|S_IRGRP|S_IROTH))==-1)
+    if((fil=fileio_open(filename,O_BINARY|O_CREAT|O_WRONLY,
+                       S_IWRITE|S_IREAD|S_IRGRP|S_IROTH, FIO_USER))==-1)
         return(-1);
-    writeLE16(fil,&board[0][0],8192);
-    write(fil,&mboard[0][0],4096);
+    writeLE16(fil,(void *)board,8192);
+    write_check(fil,(void *)mboard,4096);
     writeLE16(fil,&boardnum,2);
     writeLE16(fil,&life,2);
     writeLE16(fil,&death,2);
@@ -2476,32 +2485,32 @@ K_INT16 oldsavegame(K_INT16 gamenum)
     writeLE16(fil,&moldy[0],mnum<<1);
     for(i=0;i<mnum;i++) {
         t=mstat[i];
-        write(fil,&t,1);
+        write_check(fil,&t,1);
     }
     writeLE16(fil,&mshock[0],mnum<<1);
-    write(fil,&mshot[0],mnum);
+    write_check(fil,&mshot[0],mnum);
     writeLE16(fil,&doorx,2);
     writeLE16(fil,&doory,2);
     writeLE16(fil,&doorstat,2);
-    write(fil,&numwarps,1);
-    write(fil,&justwarped,1);
-    write(fil,&xwarp[0],numwarps);
-    write(fil,&ywarp[0],numwarps);
+    write_check(fil,&numwarps,1);
+    write_check(fil,&justwarped,1);
+    write_check(fil,&xwarp[0],numwarps);
+    write_check(fil,&ywarp[0],numwarps);
     writeLE32(fil,&totalclock,4);
     writeLE32(fil,&scoreclock,4);
     writeLE32(fil,&scorecount,4);
     writeLE32(fil,&purpletime,4);
     writeLE32(fil,&greentime,4);
     writeLE32(fil,&capetime[0],8);
-    write(fil,&hiscorenam[0],16);
-    write(fil,&hiscorenamstat,1);
+    write_check(fil,&hiscorenam[0],16);
+    write_check(fil,&hiscorenamstat,1);
     writeLE32(fil,(void *)&musicstatus,4);
     writeLE16(fil,(K_INT16 *)(&clockspeed),2);
     writeLE32(fil,&count,4);
     writeLE32(fil,&countstop,4);
     writeLE16(fil,&nownote,2);
     writeLE32(fil,&chanage,18<<2);
-    write(fil,&chanfreq,18);
+    write_check(fil,&chanfreq,18);
     close(fil);
     ksay(16);
     return 0;
@@ -2510,7 +2519,7 @@ K_INT16 oldsavegame(K_INT16 gamenum)
 K_INT16 oldintroduction(void)
 {
     K_UINT16 plc;
-    K_INT16 lasti, i, j, m, fil;
+    K_INT16 lasti, i, m, fil;
 
     wipeoverlay(0,0,361,statusbaryoffset);
     fade(63);
@@ -2575,7 +2584,6 @@ K_INT16 oldintroduction(void)
         PollInputs();
         if (moustat == 0)
             bstatus=readmouse(NULL, NULL);
-        j = (((int)labs((totalclock%120)-60))>>3);
         PL_LockTimer();
         while(clockspeed<4) {
             PL_UnlockTimer();
@@ -2669,25 +2677,14 @@ K_INT16 oldintroduction(void)
                     {
                         if (numboards == 0)
                         {
-                            sprintf(filepath, "%sboards.dat", gameroot);
-                            if ((fil = open(filepath,O_BINARY|O_RDONLY,
-                                            S_IREAD)) != -1)
+                            if ((fil = fileio_open("boards.dat", O_BINARY|O_RDONLY,
+                                            S_IREAD, FIO_ASSET | FIO_ALTCASE)) != -1)
                             {
                                 numboards = 27;
                                 close(fil);
                             }
-                            else
-                            {
-                                sprintf(filepathUpper, "%sBOARDS.DAT", gameroot);
-                                if ((fil = open(filepathUpper,O_BINARY|O_RDONLY,
-                                            S_IREAD)) != -1)
-                                {
-                                    numboards = 27;
-                                    close(fil);
-                                }
-                            }
                         }
-                                      
+
                         setnewkeystatus(PLK_SPACE, 0);
                         setnewkeystatus(PLK_RETURN, 0);
                         setnewkeystatus(PLK_ESCAPE, 0);
@@ -2988,14 +2985,11 @@ K_INT16 oldloadstory()
 
     ototclock = totalclock;
 
-    sprintf(filepath, "%sstory.kzp", gameroot);
-    sprintf(filepathUpper, "%sSTORY.KZP", gameroot);
-    if ((fil = open(filepath,O_BINARY|O_RDONLY,S_IREAD)) == -1)
-        if ((fil = open(filepathUpper,O_BINARY|O_RDONLY,S_IREAD)) == -1)
-            return(-1);
+    if ((fil = fileio_open("story.kzp", O_BINARY|O_RDONLY, S_IREAD, FIO_ASSET | FIO_ALTCASE)) == -1)
+        return(-1);
     readLE16(fil,&storyoffs[0],256);
     lseek(fil,(long)(storyoffs[boardnum+1]),SEEK_SET);
-    read(fil,&tempbuf[0],4096);
+    read_check(fil,&tempbuf[0],4096);
     k = pageoffset;
     pageoffset = lastpageoffset;
     i = 0;

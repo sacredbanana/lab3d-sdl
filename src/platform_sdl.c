@@ -99,13 +99,11 @@ void PL_UnlockSound(void) { if (soundmutex) SDL_UnlockMutex(soundmutex); }
 /* ----------------------------------------------------------------- video */
 
 static SDL_Surface *loadicon(void) {
-    SDL_Surface *icon = SDL_LoadBMP("ken.bmp");
-#if defined(__unix__) && !defined(__APPLE__)
-    if (icon == NULL)
-        icon = SDL_LoadBMP("/usr/local/share/ken/ken.bmp");
-    if (icon == NULL)
-        icon = SDL_LoadBMP("/usr/share/ken/ken.bmp");
-#endif
+    SDL_Surface *icon = NULL;
+    if (fileio_get_path(filepath, sizeof(filepath), "ken.bmp", FIO_ASSET | FIO_GLOBAL)) {
+        icon = SDL_LoadBMP(filepath);
+    }
+
     if (icon == NULL)
         fprintf(stderr, "Warning: ken.bmp (icon file) not found.\n");
     return icon;
@@ -140,7 +138,7 @@ int PL_OpenVideo(void) {
     fprintf(stderr, "Activating video...\n");
 
     if (mainwindow == NULL) {
-        if (fullscreen) {
+        if (override_fullscreen != -1 ? override_fullscreen : fullscreen) {
             mainwindow = SDL_CreateWindow("Ken's Labyrinth",
                                           SDL_WINDOWPOS_UNDEFINED,
                                           SDL_WINDOWPOS_UNDEFINED, 0, 0,
@@ -278,7 +276,8 @@ static int translate_event(SDL_Event *in, PL_Event *out) {
         return 1;
     case SDL_TEXTINPUT:
         out->type = PL_TEXTINPUT;
-        strncpy(out->text, in->text.text, sizeof(out->text) - 1);
+        memcpy(out->text, in->text.text, sizeof(out->text) - 1);
+        out->text[sizeof(out->text) - 1] = 0;
         return 1;
     case SDL_JOYAXISMOTION:
         out->type = PL_JOYAXISMOTION;
@@ -522,7 +521,7 @@ void PL_MidiClose(void) {
 void PL_MidiWrite(const unsigned char *data, int len) {
 #ifdef USE_OSS
     if (sequencerdevice >= 0)
-        write(sequencerdevice, data, len);
+        write_check(sequencerdevice, data, len);
 #else
     (void)data; (void)len;
 #endif

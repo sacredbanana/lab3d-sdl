@@ -1,0 +1,5 @@
+name: Expose GitHub Actions cache credentials
+description: Expose GitHub Actions cache credentials to BuildKit
+runs:
+  using: node24
+  main: index.js

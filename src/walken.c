@@ -124,13 +124,10 @@ void walkenloadwalls(void)
     unsigned char *walsegg;
     K_INT16 i, j, fil, cnt, n, minfilt, magfilt;
 
-    sprintf(filepath, "%swalls.kzp", gameroot);
-    sprintf(filepathUpper, "%sWALLS.KZP", gameroot);
-    if (((fil = open(filepath, O_RDONLY|O_BINARY, 0)) == -1)&&
-        ((fil = open(filepathUpper, O_RDONLY|O_BINARY, 0)) == -1))
+    if ((fil = fileio_open("walls.kzp", O_RDONLY|O_BINARY, 0, FIO_ASSET | FIO_ALTCASE)) == -1)
         fatal_error("Can't find walls.kzp.");
 
-    if (read(fil, flags, WALKEN_NUMWALLS) != WALKEN_NUMWALLS)
+    if (read_check(fil, flags, WALKEN_NUMWALLS) != WALKEN_NUMWALLS)
         fatal_error("Error in walls.kzp.");
 
     /* Whatever the launcher's version left behind must not show through. */
@@ -161,7 +158,7 @@ void walkenloadwalls(void)
         cnt = 0;
         while (cnt < 4096)
         {
-            if (read(fil, pair, 2) != 2)
+            if (read_check(fil, pair, 2) != 2)
                 fatal_error("walls.kzp is truncated at wall %d.", i+1);
             n = pair[1];
             if (n > 4096-cnt)
@@ -207,16 +204,10 @@ static unsigned char *loadwav(const char *name, long *length)
     FILE *f;
 
     *length = 0;
-    sprintf(filepath, "%s%s.WAV", gameroot, name);
-    if ((f = fopen(filepath, "rb")) == NULL) {
-        int i;
-        sprintf(filepath, "%s%s.wav", gameroot, name);
-        for (i = strlen(gameroot); filepath[i] != '.'; i++)
-            filepath[i] = tolower((unsigned char)filepath[i]);
-        if ((f = fopen(filepath, "rb")) == NULL) {
-            fprintf(stderr, "Missing sound %s.WAV\n", name);
-            return NULL;
-        }
+    sprintf(filepath, "%s.WAV", name);
+    if ((f = fileio_fopen(filepath, "rb", FIO_ASSET | FIO_ALTCASE)) == NULL) {
+        fprintf(stderr, "Missing sound %s.WAV\n", name);
+        return NULL;
     }
 
     if (fread(header, 1, 12, f) != 12 || memcmp(header, "RIFF", 4) ||
@@ -314,13 +305,10 @@ static void walkenloadboard(void)
     unsigned char cells[4096];
     K_INT16 i, j, k, fil;
 
-    sprintf(filepath, "%sboards.dat", gameroot);
-    sprintf(filepathUpper, "%sBOARDS.DAT", gameroot);
-    if (((fil = open(filepath, O_RDONLY|O_BINARY, 0)) == -1)&&
-        ((fil = open(filepathUpper, O_RDONLY|O_BINARY, 0)) == -1))
+    if ((fil = fileio_open("boards.dat", O_RDONLY|O_BINARY, 0, FIO_ASSET | FIO_ALTCASE)) == -1)
         fatal_error("Can't find boards.dat.");
     lseek(fil, ((long)boardnum)<<12, SEEK_SET);
-    if (read(fil, cells, 4096) != 4096)
+    if (read_check(fil, cells, 4096) != 4096)
         fatal_error("Error in boards.dat.");
     close(fil);
 
@@ -828,19 +816,19 @@ static void walkenintroduction(void)
 /* SAVGAME0.DAT to SAVGAME7.DAT, laid out byte for byte as the DOS version
    wrote them, so its saved games load here and the other way round. */
 
-static int opensaved(K_INT16 gamenum, int write)
+static int opensaved(K_INT16 gamenum, int save_write)
 {
     int fil;
 
-    sprintf(filepathUpper, "%sSAVGAME%d.DAT", gameroot, gamenum);
-    sprintf(filepath, "%ssavgame%d.dat", gameroot, gamenum);
-    if (write) {
-        unlink(filepath);
-        return open(filepathUpper, O_BINARY|O_CREAT|O_WRONLY|O_TRUNC,
-                    S_IWRITE|S_IREAD|S_IRGRP|S_IROTH);
+    sprintf(filepathUpper, "SAVGAME%d.DAT", gamenum);
+    sprintf(filepath, "savgame%d.dat", gamenum);
+    if (save_write) {
+        fileio_unlink(filepath, FIO_USER);
+        return fileio_open(filepathUpper, O_BINARY|O_CREAT|O_WRONLY|O_TRUNC,
+                           S_IWRITE|S_IREAD|S_IRGRP|S_IROTH, FIO_USER);
     }
-    if ((fil = open(filepathUpper, O_BINARY|O_RDONLY, 0)) == -1)
-        fil = open(filepath, O_BINARY|O_RDONLY, 0);
+    if ((fil = fileio_open(filepathUpper, O_BINARY|O_RDONLY, 0, FIO_USER)) == -1)
+        fil = fileio_open(filepath, O_BINARY|O_RDONLY, 0, FIO_USER | FIO_ASSET);
     return fil;
 }
 
@@ -855,8 +843,8 @@ static void walkensavegame(K_INT16 gamenum)
         return;
     for(i=0;i<4096;i++)
         cells[i] = boardbyte(board[i>>6][i&63]);
-    write(fil, cells, 4096);
-    write(fil, &mboard[0][0], 4096);
+    write_check(fil, cells, 4096);
+    write_check(fil, &mboard[0][0], 4096);
     writeLE16(fil, &boardnum, 2);
     writeLE16(fil, &life, 2);
     writeLE16(fil, &death, 2);
@@ -899,9 +887,9 @@ static void walkensavegame(K_INT16 gamenum)
     writeLE16(fil, &moldy[0], mnum<<1);
     for(i=0;i<mnum;i++)
         bytes[i] = (unsigned char)mstat[i];
-    write(fil, bytes, mnum);
+    write_check(fil, bytes, mnum);
     writeLE16(fil, &mshock[0], mnum<<1);
-    write(fil, &mshot[0], mnum);
+    write_check(fil, &mshot[0], mnum);
     writeLE32(fil, &totalclock, 4);
     PL_LockSound();
     writeLE32(fil, &musicstatus, 4);
@@ -910,10 +898,15 @@ static void walkensavegame(K_INT16 gamenum)
     writeLE32(fil, &countstop, 4);
     writeLE32(fil, &nowlong, 4);
     writeLE32(fil, &chanage[0], 18<<2);
-    write(fil, &chanfreq[0], 18);
+    write_check(fil, &chanfreq[0], 18);
     PL_UnlockSound();
     close(fil);
 }
+
+#define _CHECK_READ(func, fil, buf, count) expect = count; numread = func(fil, buf, expect); if (numread < expect) goto truncated
+#define CHECK_READ(fil, buf, count) _CHECK_READ(read_check, fil, buf, count)
+#define CHECK_READ_LE16(fil, buf, count) _CHECK_READ(readLE16, fil, buf, count)
+#define CHECK_READ_LE32(fil, buf, count) _CHECK_READ(readLE32, fil, buf, count)
 
 static K_INT16 walkenloadgame(K_INT16 gamenum)
 {
@@ -923,70 +916,72 @@ static K_INT16 walkenloadgame(K_INT16 gamenum)
     K_UINT32 music, cnt, cntstop, nowlong, age[18];
     unsigned char freq[18];
     int fil;
+    size_t expect;
+    int numread;
 
     if ((fil = opensaved(gamenum, 0)) == -1)
         return(-1);
-    read(fil, cells, 4096);
+    read_check(fil, cells, 4096);
     for(i=0;i<4096;i++)
         board[i>>6][i&63] = (cells[i]&127)|((cells[i]&128) ? WALKEN_SECRET : 0);
-    read(fil, &mboard[0][0], 4096);
-    readLE16(fil, &boardnum, 2);
-    readLE16(fil, &life, 2);
-    readLE16(fil, &death, 2);
-    readLE16(fil, &lifevests, 2);
-    readLE16(fil, &lightnings, 2);
-    readLE16(fil, &firepowers[0], 2);
-    readLE16(fil, &keys[0], 2);
-    readLE16(fil, &fanpos, 2);
-    readLE16(fil, &kenpos, 2);
-    readLE16(fil, &ballpos, 2);
-    readLE16(fil, &rogermode, 2);
-    readLE16(fil, &statusbar, 2);
-    readLE16(fil, &statusbargoal, 2);
-    readLE16(fil, &posx, 2);
-    readLE16(fil, &posy, 2);
-    readLE16(fil, &posz, 2);
-    readLE16(fil, &ang, 2);
-    readLE16(fil, &startx, 2);
-    readLE16(fil, &starty, 2);
-    readLE16(fil, &startang, 2);
-    readLE16(fil, &angvel, 2);
-    readLE16(fil, &vel, 2);
-    readLE16(fil, &hvel, 2);
-    readLE16(fil, &oldposx, 2);
-    readLE16(fil, &oldposy, 2);
-    readLE16(fil, &youbulnum, 2);
-    readLE16(fil, &bulnum, 2);
+    CHECK_READ(fil, &mboard[0][0], 4096);
+    CHECK_READ_LE16(fil, &boardnum, 2);
+    CHECK_READ_LE16(fil, &life, 2);
+    CHECK_READ_LE16(fil, &death, 2);
+    CHECK_READ_LE16(fil, &lifevests, 2);
+    CHECK_READ_LE16(fil, &lightnings, 2);
+    CHECK_READ_LE16(fil, &firepowers[0], 2);
+    CHECK_READ_LE16(fil, &keys[0], 2);
+    CHECK_READ_LE16(fil, &fanpos, 2);
+    CHECK_READ_LE16(fil, &kenpos, 2);
+    CHECK_READ_LE16(fil, &ballpos, 2);
+    CHECK_READ_LE16(fil, &rogermode, 2);
+    CHECK_READ_LE16(fil, &statusbar, 2);
+    CHECK_READ_LE16(fil, &statusbargoal, 2);
+    CHECK_READ_LE16(fil, &posx, 2);
+    CHECK_READ_LE16(fil, &posy, 2);
+    CHECK_READ_LE16(fil, &posz, 2);
+    CHECK_READ_LE16(fil, &ang, 2);
+    CHECK_READ_LE16(fil, &startx, 2);
+    CHECK_READ_LE16(fil, &starty, 2);
+    CHECK_READ_LE16(fil, &startang, 2);
+    CHECK_READ_LE16(fil, &angvel, 2);
+    CHECK_READ_LE16(fil, &vel, 2);
+    CHECK_READ_LE16(fil, &hvel, 2);
+    CHECK_READ_LE16(fil, &oldposx, 2);
+    CHECK_READ_LE16(fil, &oldposy, 2);
+    CHECK_READ_LE16(fil, &youbulnum, 2);
+    CHECK_READ_LE16(fil, &bulnum, 2);
     if ((bulnum < 0) || (bulnum > 32))
         bulnum = 0;
-    readLE16(fil, &bulang[0], bulnum<<1);
-    readLE16(fil, &bulkind[0], bulnum<<1);
-    readLE16(fil, &bulx[0], bulnum<<1);
-    readLE16(fil, &buly[0], bulnum<<1);
-    readLE32(fil, &bulstat[0], bulnum<<2);
-    readLE32(fil, &lastbulshoot, 4);
-    readLE16(fil, &mnum, 2);
+    CHECK_READ_LE16(fil, &bulang[0], bulnum<<1);
+    CHECK_READ_LE16(fil, &bulkind[0], bulnum<<1);
+    CHECK_READ_LE16(fil, &bulx[0], bulnum<<1);
+    CHECK_READ_LE16(fil, &buly[0], bulnum<<1);
+    CHECK_READ_LE32(fil, &bulstat[0], bulnum<<2);
+    CHECK_READ_LE32(fil, &lastbulshoot, 4);
+    CHECK_READ_LE16(fil, &mnum, 2);
     if (mnum > 512)
         mnum = 0;
-    readLE16(fil, &mposx[0], mnum<<1);
-    readLE16(fil, &mposy[0], mnum<<1);
-    readLE16(fil, &mgolx[0], mnum<<1);
-    readLE16(fil, &mgoly[0], mnum<<1);
-    readLE16(fil, &moldx[0], mnum<<1);
-    readLE16(fil, &moldy[0], mnum<<1);
-    read(fil, bytes, mnum);
+    CHECK_READ_LE16(fil, &mposx[0], mnum<<1);
+    CHECK_READ_LE16(fil, &mposy[0], mnum<<1);
+    CHECK_READ_LE16(fil, &mgolx[0], mnum<<1);
+    CHECK_READ_LE16(fil, &mgoly[0], mnum<<1);
+    CHECK_READ_LE16(fil, &moldx[0], mnum<<1);
+    CHECK_READ_LE16(fil, &moldy[0], mnum<<1);
+    CHECK_READ(fil, bytes, mnum);
     for(i=0;i<mnum;i++)
         mstat[i] = bytes[i];
-    readLE16(fil, &mshock[0], mnum<<1);
-    read(fil, &mshot[0], mnum);
-    readLE32(fil, &totalclock, 4);
-    readLE32(fil, &music, 4);
-    readLE16(fil, &clk, 2);
-    readLE32(fil, &cnt, 4);
-    readLE32(fil, &cntstop, 4);
-    readLE32(fil, &nowlong, 4);
-    readLE32(fil, &age[0], 18<<2);
-    read(fil, freq, 18);
+    CHECK_READ_LE16(fil, &mshock[0], mnum<<1);
+    CHECK_READ(fil, &mshot[0], mnum);
+    CHECK_READ_LE32(fil, &totalclock, 4);
+    CHECK_READ_LE32(fil, &music, 4);
+    CHECK_READ_LE16(fil, &clk, 2);
+    CHECK_READ_LE32(fil, &cnt, 4);
+    CHECK_READ_LE32(fil, &cntstop, 4);
+    CHECK_READ_LE32(fil, &nowlong, 4);
+    CHECK_READ_LE32(fil, &age[0], 18<<2);
+    CHECK_READ(fil, freq, 18);
     close(fil);
 
     /* Pick the song up where it was. */
@@ -1023,6 +1018,10 @@ static K_INT16 walkenloadgame(K_INT16 gamenum)
     linecompare(statusbar);
     walkenstatusbaralldraw();
     return(0);
+
+    truncated:
+    fatal_error("Error reading save game %d: expected %zu bytes, got %d", gamenum, expect, numread);
+    return -1;
 }
 
 /* Show the LOAD or SAVE picture and wait for a slot, 1 to 8.  Returns the

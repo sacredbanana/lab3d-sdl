@@ -11,7 +11,7 @@
 
 void initialize()
 {
-    K_INT16 i, j, k, oclockspeed;
+    K_INT16 i, j, oclockspeed;
     K_UINT16 l;
     struct stat fstats;
 
@@ -46,7 +46,7 @@ void initialize()
     slotpos[2] = 0;
     skilevel = 0;
 
-    initgraphics(1);
+    initgraphics(!introskip, 1);
 
     /* Walken has no title picture: it goes straight to its own intro. */
     if (!introskip && lab3dversion != WALKEN)
@@ -83,7 +83,7 @@ void initialize()
                 (clockspeed < (((lab3dversion == KENS_LABYRINTH_1_0 || lab3dversion == KENS_LABYRINTH_1_1)|j)?3840:7680)))
         {
             if (i == 0)
-            { 
+            {
                 l += 90;
                 if (l >= 25200)
                 {
@@ -108,7 +108,7 @@ void initialize()
             }
             oclockspeed+=12;
 
-            if (!((lab3dversion==KENS_LABYRINTH_1_0 
+            if (!((lab3dversion==KENS_LABYRINTH_1_0
             || lab3dversion==KENS_LABYRINTH_1_1)|j)) {
                 PL_UnlockTimer();
                 R_ClearScreen();
@@ -130,7 +130,7 @@ void initialize()
             PL_UnlockTimer();
             fade(64+i);
             R_ClearScreen();
-            if ((lab3dversion==KENS_LABYRINTH_1_0 
+            if ((lab3dversion==KENS_LABYRINTH_1_0
             || lab3dversion==KENS_LABYRINTH_1_1)|j)
                 visiblescreenyoffset=0;
             else
@@ -148,19 +148,16 @@ void initialize()
         }
         PL_UnlockTimer();
     }
-    
+
     lastunlock = 1;
     lastshoot = 1;
     lastbarchange = 1;
     hiscorenamstat = 0;
 
     /* Shareware/registered check... */
-    sprintf(filepath, "%sboards.dat", gameroot);
-    sprintf(filepathUpper, "%sBOARDS.DAT", gameroot);
     if (lab3dversion == KENS_LABYRINTH_1_0 || lab3dversion == KENS_LABYRINTH_1_1 ||
         lab3dversion == WALKEN) {
-        if (((i = open(filepath,O_BINARY|O_RDONLY,0)) != -1)||
-            ((i = open(filepathUpper,O_BINARY|O_RDONLY,0)) != -1)) {
+        if ((i = fileio_open("boards.dat", O_BINARY|O_RDONLY, 0, FIO_ASSET | FIO_ALTCASE)) != -1) {
             fstat(i, &fstats);
             /* Walken's boards are one byte per cell, the others two. */
             numboards = (int)(fstats.st_size>>(lab3dversion == WALKEN ? 12 : 13));
@@ -170,10 +167,7 @@ void initialize()
             fatal_error("boards.dat not found.");
         }
     } else {
-        sprintf(filepath, "%sboards.kzp", gameroot);
-        sprintf(filepathUpper, "%sBOARDS.KZP", gameroot);
-        if (((i = open(filepath,O_RDONLY|O_BINARY,0)) != -1)||
-            ((i = open(filepathUpper,O_RDONLY|O_BINARY,0)) != -1)) {
+        if ((i = fileio_open("boards.kzp", O_RDONLY|O_BINARY, 0, FIO_ASSET | FIO_ALTCASE)) != -1) {
             readLE16(i,&boleng[0],30*4);
             numboards = 30;
             if ((boleng[40]|boleng[41]) == 0)
@@ -271,7 +265,7 @@ void initmemory()
     K_UINT16 l;
     unsigned char *v;
 
-    memset(draw_ptr, 0, sizeof(draw_ptr) / sizeof(void*));
+    memset(draw_ptr, 0, sizeof(draw_ptr));
     drawStackTopIndex = -1;
 
     fprintf(stderr,"Allocating memory...\n");
@@ -323,39 +317,34 @@ void initmemory()
 
 static unsigned char *loadsoundfile(long *size)
 {
-    FILE *file;
     struct stat fstats;
-    unsigned char *data;
-    long sndsize;
+    unsigned char *data = NULL;
+    long sndsize = 0;
     int i;
 
-    game_data_path(filepath, sizeof(filepath), "sounds.kzp");
-    game_data_path(filepathUpper, sizeof(filepathUpper), "SOUNDS.KZP");
-    if (((i = open(filepath,O_BINARY|O_RDONLY,0)) != -1)||
-        ((i = open(filepathUpper,O_BINARY|O_RDONLY,0)) != -1)) {
+    if ((i = fileio_open("sounds.kzp", O_BINARY|O_RDONLY, 0, FIO_ASSET | FIO_ALTCASE)) != -1) {
+        int res;
+
         fstat(i, &fstats);
         sndsize = (int)(fstats.st_size);
         fprintf(stderr, "Detected %ld byte sounds.\n", sndsize);
-        close(i);
-    } else sndsize=0;
 
-    data=malloc(sndsize);
+        data = malloc(sndsize);
+        if (data) {
+            res = read_check(i, data, sndsize);
+            if (res < sndsize) {
+                fatal_error("Failed to read sounds.kzp");
+            }
+        }
+
+        close(i);
+    } else {
+        fatal_error("Could not open sounds.kzp");
+    }
 
     if (data==NULL) {
         fatal_error("Insufficient memory for sound.");
     }
-
-    file=fopen(filepath,"rb");
-    if (file==NULL) {
-        file=fopen(filepathUpper,"rb");
-    }
-    if (file==NULL) {
-        fatal_error("Can not find sounds.kzp.");
-    }
-    if (fread(data,1,sndsize,file)!=sndsize) {
-        fatal_error("Error in sounds.kzp.");
-    }
-    fclose(file);
 
     *size = sndsize;
     return data;
@@ -370,7 +359,7 @@ void initaudio()
 
     soundratio = 1;
     soundratioshift = 0;
-    
+
     mute = 0;
 
     firstime = 1;
@@ -457,7 +446,7 @@ void initaudio()
    textures it needs, but save the Epic Megagames and Ken's Labyrinth
    logos (and the wait on them) for when a game is actually launched. */
 
-void initgraphics(int showlogos)
+void initgraphics(int showlogos, int load_replacements)
 {
     K_INT16 i, j, k, oclockspeed;
 
@@ -503,7 +492,7 @@ void initgraphics(int showlogos)
             memset(screenbuffer, 0, screenbufferwidth*screenbufferheight);
         fprintf(stderr,"Loading graphics...\n");
 
-        loadwalls(1, showlogos);
+        loadwalls(load_replacements, showlogos);
 
         /* Ken's Labyrinth logo. */
         if (showlogos && !kgif(2))
@@ -525,7 +514,7 @@ void initgraphics(int showlogos)
     PL_SwapBuffers();
 
     if (moustat == 0)
-            moustat = setupmouse();
+        moustat = setupmouse();
     if (showlogos && !introskip)
     {
         PL_LockTimer();
@@ -563,119 +552,42 @@ void inittablesandsettings()
     configure_screen_size();
 }
 
-void initgameversion()
+lab3dversion_t detectgameversion()
 {
-    int fil;
-    
-    int isapple = 0;
-
-    gameroot[0] = 0;
-    
-#ifdef __APPLE__
-    isapple = 1;
-    CFURLRef appUrlRef = CFBundleCopyResourceURL(CFBundleGetMainBundle(), CFSTR("kenfiles"), NULL, NULL);
-    CFStringRef filePathRef = CFURLCopyPath(appUrlRef);
-    const char* filePath = CFStringGetCStringPtr(filePathRef, kCFStringEncodingUTF8);
-    sprintf(gameroot, "%s", filePath);
-    
-    // Release references
-    CFRelease(filePathRef);
-    CFRelease(appUrlRef);
-#endif
-
-    // Check if the gamedata directory exists
-    const char* directory = "gamedata";
-    struct stat sb;
-    int found_gamedata = 0;
-
-    // First check local directory
-    if (isapple || (stat(directory, &sb) == 0 && S_ISDIR(sb.st_mode))) {
-        found_gamedata = 1;
+    if (fileio_exists("walsng00.ksm", FIO_ASSET | FIO_ALTCASE)) {
+        return WALKEN;
     }
-    
-#if defined(__unix__) && !defined(__APPLE__)
-    // If not found locally on Linux, check system installation path
-    if (!found_gamedata) {
-        const char* system_gamedata = "/usr/local/share/ken/gamedata";
-        if (stat(system_gamedata, &sb) == 0 && S_ISDIR(sb.st_mode)) {
-            sprintf(gameroot, "/usr/local/share/ken/");
-            found_gamedata = 1;
-        } else {
-            // Also try /usr/share/ken/gamedata
-            system_gamedata = "/usr/share/ken/gamedata";
-            if (stat(system_gamedata, &sb) == 0 && S_ISDIR(sb.st_mode)) {
-                sprintf(gameroot, "/usr/share/ken/");
-                found_gamedata = 1;
-            }
-        }
-    }
-#endif
 
-    if (found_gamedata) {
-        legacyload = 0;
-        switch (lab3dversion) {
-            case KENS_LABYRINTH_1_0:
-            sprintf(gameroot, "%s%s", gameroot, "gamedata/Ken1.0/");
-            rnumwalls=192;
-            fprintf(stderr, "Ken's Labyrinth version 1.0 selected.\n");
+    if (fileio_exists("end.txt", FIO_ASSET | FIO_ALTCASE)) {
+        return KENS_LABYRINTH_1_0;
+    }
+
+    if (fileio_exists("boards.dat", FIO_ASSET | FIO_ALTCASE)) {
+        return KENS_LABYRINTH_1_1;
+    }
+
+    return KENS_LABYRINTH_2_1;
+}
+
+void initgameversion(lab3dversion_t vers)
+{
+    lab3dversion = vers;
+    switch(vers) {
+        case KENS_LABYRINTH_1_0:
+            rnumwalls = 192;
             break;
-            case KENS_LABYRINTH_1_1:
-            sprintf(gameroot, "%s%s", gameroot, "gamedata/Ken1.1/");
-            rnumwalls=0xe0;
-            fprintf(stderr, "Ken's Labyrinth version 1.1 selected.\n");
+        case KENS_LABYRINTH_1_1:
+            rnumwalls = 0xE0;
             break;
-            case KENS_LABYRINTH_2_0:
-            sprintf(gameroot, "%s%s", gameroot, "gamedata/Ken2.0/");
-            rnumwalls=448;
-            fprintf(stderr, "Ken's Labyrinth version 2.0 selected.\n");
+        case KENS_LABYRINTH_2_0:
+        case KENS_LABYRINTH_2_1:
+            rnumwalls = 448;
             break;
-            case KENS_LABYRINTH_2_1:
-            sprintf(gameroot, "%s%s", gameroot, "gamedata/Ken2.1/");
-            rnumwalls=448;
-            fprintf(stderr, "Ken's Labyrinth version 2.1 selected.\n");
+        case WALKEN:
+            rnumwalls = WALKEN_NUMWALLS;
             break;
-            case WALKEN:
-            sprintf(gameroot, "%s%s", gameroot, "gamedata/Walken/");
-            rnumwalls=WALKEN_NUMWALLS;
-            fprintf(stderr, "Walken (1992 pre-release) selected.\n");
+        default:
             break;
-        }
-    } else {
-        gameroot[0] = '\0';
-        legacyload = 1;
-        sprintf(filepath, "%swalsng00.ksm", gameroot);
-        sprintf(filepathUpper, "%sWALSNG00.KSM", gameroot);
-        if (((fil = open(filepath,O_RDONLY|O_BINARY,0)) != -1)||
-            ((fil = open(filepathUpper,O_RDONLY|O_BINARY,0)) != -1)) {
-            close(fil);
-            lab3dversion=WALKEN; /* Walken's songs are loose KSM files. */
-            rnumwalls=WALKEN_NUMWALLS;
-            fprintf(stderr, "Walken (1992 pre-release) detected.\n");
-            return;
-        }
-        sprintf(filepath, "%send.txt", gameroot);
-        sprintf(filepathUpper, "%sEND.TXT", gameroot);
-        if (((fil = open(filepath,O_RDONLY|O_BINARY,0)) != -1)||
-            ((fil = open(filepathUpper,O_RDONLY|O_BINARY,0)) != -1)) {
-            close(fil);
-            lab3dversion=KENS_LABYRINTH_1_0; /* Version 1.0 detected. */
-            rnumwalls=192;
-            fprintf(stderr, "Ken's Labyrinth version 1.0 detected.\n");
-        } else {
-            sprintf(filepath, "%sboards.dat", gameroot);
-            sprintf(filepathUpper, "%sBOARDS.DAT", gameroot);
-            if (((fil = open(filepath,O_RDONLY|O_BINARY,0)) != -1)||
-                ((fil = open(filepathUpper,O_RDONLY|O_BINARY,0)) != -1)) {
-                close(fil);
-                lab3dversion=KENS_LABYRINTH_1_1; /* Version 1.1 detected. */
-                rnumwalls=0xe0;
-                fprintf(stderr, "Ken's Labyrinth version 1.1 detected.\n");
-            } else {
-                lab3dversion=KENS_LABYRINTH_2_1; /* Assuming version 2.x. */
-                rnumwalls=448;
-                fprintf(stderr, "Ken's Labyrinth version 2.x detected.\n");
-            }
-        }
     }
 }
 
@@ -685,7 +597,10 @@ void resetaudio()
 #ifdef PLATFORM_AMIGA
     modmusic_free();
 #endif
-    musicoff();
+    int music_playing = musicstatus;
+    if (music_playing) {
+        musicoff();
+    }
     configure();
     if (SoundFile) {
         free(SoundFile);
@@ -697,6 +612,8 @@ void resetaudio()
     }
     PL_MidiClose();
     initaudio();
-    loadmusic(lastPlayedMusicFile);
-    musicon();
+    if (music_playing) {
+        loadmusic(lastPlayedMusicFile);
+        musicon();
+    }
 }

@@ -29,6 +29,14 @@ void setupamigaaudio(void);
 void amiga_lock_mode(unsigned long modeid, int w, int h, int d);
 #endif
 
+enum {
+    FILTER_ANISO,
+    FILTER_TRILINEAR,
+    FILTER_NEAREST,
+    FILTER_ANISO_NEAREST,
+    FILTER_TRILINEAR_NEAREST
+};
+
 int selectionmenu(int alts,char *titles[], int *value, const char* menutitle);
 static void draw_mainmenu(void);
 static void draw_setupsetinputgroup(void);
@@ -38,21 +46,21 @@ static void draw_ctrl_instruction(void);
 
 #ifdef WIN32
 #define HAVE_DESKTOP
-HRESULT CreateLink(LPCSTR lpszPathObj,
-                   LPSTR lpszPathLink, LPSTR lpszDesc,
-                   LPSTR lpszArgs) {
+HRESULT CreateLink(LPCWSTR lpszPathObj,
+                   LPCWSTR lpszPathLink, LPCWSTR lpszDesc,
+                   LPCWSTR lpszArgs) {
     HRESULT hres;
-    IShellLink* psl;
-    char p[MAX_PATH];
+    IShellLinkW* psl;
+    WCHAR p[MAX_PATH];
 
     CoInitialize(NULL);
     hres = CoCreateInstance(&CLSID_ShellLink, NULL,
-                            CLSCTX_INPROC_SERVER, &IID_IShellLink,
+                            CLSCTX_INPROC_SERVER, &IID_IShellLinkW,
                             (void *)&psl);
     if (SUCCEEDED(hres)) {
         IPersistFile* ppf;
 
-        GetCurrentDirectory(MAX_PATH, p);
+        GetCurrentDirectoryW(MAX_PATH, p);
         psl->lpVtbl->SetWorkingDirectory(psl, p);
         hres=psl->lpVtbl->SetPath(psl, lpszPathObj);
 
@@ -64,13 +72,8 @@ HRESULT CreateLink(LPCSTR lpszPathObj,
                                            (void *)&ppf);
 
         if (SUCCEEDED(hres)) {
-            WORD wsz[MAX_PATH];
-
             fprintf(stderr,"Trying to save shortcut...\n");
-            MultiByteToWideChar(CP_ACP, 0, lpszPathLink, -1,
-                                wsz, MAX_PATH);
-
-            hres = ppf->lpVtbl->Save(ppf, wsz, TRUE);
+            hres = ppf->lpVtbl->Save(ppf, lpszPathLink, TRUE);
             ppf->lpVtbl->Release(ppf);
             if (SUCCEEDED(hres))
                 fprintf(stderr,"Done.\n");
@@ -81,42 +84,55 @@ HRESULT CreateLink(LPCSTR lpszPathObj,
     return hres;
 }
 
-void createshortcut(char* errbuf, int errlen) {
-    ITEMIDLIST *l;
-    char p[MAX_PATH];
-    char p2[MAX_PATH];
-    char p3[MAX_PATH];
+int createshortcut(char* errbuf, int errlen) {
+    ITEMIDLIST *item_id_list = NULL;
+
+    WCHAR desktop_path[MAX_PATH];
+    WCHAR exe_path[MAX_PATH];
+    WCHAR link_path[MAX_PATH];
+    DWORD exe_path_length;
     int i;
+    int result = 0;
+
+    exe_path_length = GetModuleFileNameW(NULL, exe_path, MAX_PATH);
+    if (exe_path_length == 0 || exe_path_length >= MAX_PATH) {
+        strncpy(errbuf, "Could not get executable path", errlen);
+        return 0;
+    }
 
     fprintf(stderr,"Getting desktop location.\n");
     if (SHGetSpecialFolderLocation(GetDesktopWindow(),
-                                   CSIDL_DESKTOPDIRECTORY,&l)!=NOERROR)
-        return;
+                                   CSIDL_DESKTOPDIRECTORY, &item_id_list) != NOERROR) {
+        strncpy(errbuf, "Could not get desktop location", errlen);
+        goto error;
+    }
+
     fprintf(stderr,"Converting...\n");
-    if (SHGetPathFromIDList(l,p)!=TRUE) return;
-    fprintf(stderr,"Desktop location is %s.\n",p);
+    if (SHGetPathFromIDListW(item_id_list, desktop_path) != TRUE) {
+        strncpy(errbuf, "Could not get desktop location", errlen);
+        goto error;
+    }
 
-    i=strlen(p);
-    if (i>MAX_PATH-20) return;
-    if (p[i-1]=='\\') p[i-1]=0;
-    strcpy(p3,p);
-    strcat(p3,"\\Ken's Labyrinth.lnk");
+    fprintf(stderr,"Got desktop location.\n");
+    i = swprintf(link_path, MAX_PATH, L"%ls\\Ken's Labyrinth.lnk", desktop_path);
+    if (i < 0 || i >= MAX_PATH) {
+        strncpy(errbuf, "Desktop path is too long", errlen);
+        goto error;
+    }
 
-    fprintf(stderr,"Creating link as %s.\n",p3);
+    fprintf(stderr,"Creating link.\n");
 
-    GetCurrentDirectory(MAX_PATH,p2);
+    if (SUCCEEDED(CreateLink(exe_path, link_path, L"Ken's Labyrinth", L""))) {
+        result = 1;
+    } else {
+        strncpy(errbuf, "Could not create link", errlen);
+    }
 
-    i=strlen(p2);
-    if (i>MAX_PATH-10) return;
-    if (p2[i-1]=='\\') p2[i-1]=0;
-    strcat(p2,"\\ken.exe");
+error:
+    if (item_id_list != NULL)
+        CoTaskMemFree(item_id_list);
 
-    CreateLink(p2, p3,"Ken's Labyrinth","");
-
-    strcpy(p3,p);
-    strcat(p3,"\\Ken's Labyrinth Setup.lnk");
-
-    CreateLink(p2, p3,"Ken's Labyrinth Setup","-setup");
+    return result;
 }
 #elif defined(linux)
 
@@ -154,12 +170,9 @@ int makedirs(char* path) {
     }
 }
 
-int create_desktop_file(char* path) {
-    char *cwd;
+int create_desktop_file(char* path, const char* basepath, const char* exepath, const char* iconpath) {
     FILE* f;
-
-    if (!(cwd = getcwd(NULL, 0)))
-        return 0;
+    int create_ok = 0;
 
     fprintf(stderr, "Creating %s\n", path);
     f = fopen(path, "w");
@@ -169,50 +182,145 @@ int create_desktop_file(char* path) {
             f = fopen(path, "w");
         }
     }
-    if (!f) {
-        free(cwd);
-        return 0;
+
+    if (f) {
+        fprintf(f, "[Desktop Entry]\n");
+        fprintf(f, "Categories=Game;ArcadeGame;\n");
+        fprintf(f, "Encoding=UTF-8\n");
+        fprintf(f, "Name=Ken's Labyrinth\n");
+        fprintf(f, "Path=%s\n", basepath);
+        fprintf(f, "Exec=%s\n", exepath);
+        fprintf(f, "Icon=%s\n", iconpath);
+        fprintf(f, "Type=Application\n");
+        create_ok = !ferror(f);
+
+        if (fclose(f) != 0)
+            create_ok = 0;
     }
 
-    fprintf(f, "[Desktop Entry]\n");
-    fprintf(f, "Categories=Game;ArcadeGame;\n");
-    fprintf(f, "Encoding=UTF-8\n");
-    fprintf(f, "Name=Ken's Labyrinth\n");
-    fprintf(f, "Path=%s/\n", cwd);
-    fprintf(f, "Exec=%s/ken\n", cwd);
-    fprintf(f, "Icon=%s/ken.bmp\n", cwd);
-    fprintf(f, "Type=Application\n");
-    fclose(f);
+    if (!create_ok) {
+        fprintf(stderr, "Failed to create %s: %s", path, strerror(errno));
+    }
 
-    return 1;
+    return create_ok;
 }
 
 
-void createshortcut(char* errbuf, int errlen) {
+static void do_create_shortcuts(char* errbuf, int errlen, const char* basepath, const char* exepath, const char* iconpath) {
+    char *deskpath = NULL;
     char *home = getenv("HOME");
-    char *deskpath;
+    int any_created = 0;
+
     if (!home) {
-        strncpy(errbuf, "could not get home dir", errlen);
+        strncpy(errbuf, "Could not get home dir!", errlen);
         return;
     }
-    deskpath = malloc(strlen(home) + 64);
-    if (!deskpath)
-        fatal_error("out of memory");
+
+    deskpath = malloc_check(strlen(home) + 64);
 
     sprintf(deskpath, "%s/Desktop/Ken's Labyrinth.desktop", home);
-    create_desktop_file(deskpath);
+    any_created |= create_desktop_file(deskpath, basepath, exepath, iconpath);
 
     sprintf(deskpath, "%s/.local/share/applications/Ken's Labyrinth.desktop", home);
-    create_desktop_file(deskpath);
+    any_created |= create_desktop_file(deskpath, basepath, exepath, iconpath);
+
+    if (!any_created) {
+        strncpy(errbuf, "Could not create any shortcuts!", errlen);
+    }
 
     free(deskpath);
 }
+
+static int copy_stream(FILE* srcf, FILE* dstf) {
+    int readlen;
+    unsigned char buffer[1024];
+    while (1) {
+        readlen = fread(buffer, 1, sizeof(buffer), srcf);
+        if (!readlen)
+            return !ferror(srcf);
+
+        if (fwrite(buffer, 1, readlen, dstf) < readlen)
+            return 0;
+    }
+}
+
+void createshortcut(char* errbuf, int errlen) {
+    char *basepath = NULL;
+    char *exepath = NULL;
+    char *iconpath = NULL;
+
+    exepath = getenv("APPIMAGE");
+
+    if (exepath && *exepath) {
+        char *tptr;
+
+        basepath = strdup_check(exepath);
+        tptr = &basepath[strlen(basepath) - 1];
+        while (tptr > basepath && *tptr != '/') *tptr-- = 0;
+
+        iconpath = malloc_check(512);
+        FILE *srcf = fileio_fopen("ken.png", "rb", FIO_ASSET | FIO_GLOBAL);
+        FILE *dstf = NULL;
+        int copy_ok = 0;
+
+        if (srcf) {
+            dstf = fileio_fopen_path(iconpath, 512, "ken.png", "wb", FIO_USER | FIO_GLOBAL);
+            if (dstf)
+                copy_ok = copy_stream(srcf, dstf);
+        }
+
+        if (dstf) {
+            if (fclose(dstf) != 0)
+                copy_ok = 0;
+
+            // If we opened the output but the copy failed, delete the file we created.
+            if (!copy_ok)
+                unlink(iconpath);
+        }
+        if (srcf) fclose(srcf);
+
+        if (copy_ok) {
+            do_create_shortcuts(errbuf, errlen, basepath, exepath, iconpath);
+        } else {
+            strncpy(errbuf, "Could not copy icon", errlen);
+        }
+
+        free(basepath);
+        free(iconpath);
+
+    } else {
+
+        int length;
+
+        basepath = SDL_GetBasePath();
+        if (!basepath) {
+            strncpy(errbuf, "Could not get base path", errlen);
+            return;
+        }
+
+        length = strlen(basepath);
+        exepath = malloc_check(length + 20);
+        iconpath = malloc_check(length + 20);
+
+        snprintf(exepath, length + 20, "%sken", basepath);
+        snprintf(iconpath, length + 20, "%sken.png", basepath);
+
+        do_create_shortcuts(errbuf, errlen, basepath, exepath, iconpath);
+
+        SDL_free(basepath);
+        free(exepath);
+        free(iconpath);
+    }
+}
 #endif
 
-static int inputdevice=1, window_width=640, window_height=480, nearest=0;
+static int inputdevice=1, window_width=640, window_height=480, filtering_selection=0;
 static int music=1,sound=1,fullscr=1,cheat=0,channel=1,musicchannel=1;
 static int soundblock=0, timing=0, texturedepth=1, scaling=2;
 static int setup_ingame=0;
+static int window_resolution_override=0, resolution_override_width, resolution_override_height;
+static int virtual_resolution_override=0;
+static float virtual_resolution_override_width, virtual_resolution_override_height;
 
 static char *keynames[ACTION_LAST]={
     "Move FORWARD",
@@ -625,7 +733,9 @@ static char *fullscreenmenu[] = {
 static char *filtermenu[] = {
     "Anisotropic filtering",
     "Trilinear filtering",
-    "No filtering"
+    "Nearest",
+    "Anisotropic / Nearest",
+    "Trilinear / Nearest"
 };
 
 static char *musicmenu[] = {
@@ -846,10 +956,14 @@ void setupsetfullscreen(void) {
     return;
     #endif
     selectionmenu(2, fullscreenmenu, &fullscr, NULL);
+
+    // If the user specified a fullscreen option on the command line,
+    // clear it now.
+    override_fullscreen = -1;
 }
 
 void setupsetfiltering(void) {
-    selectionmenu(3,filtermenu,&nearest, "Filtering");
+    selectionmenu(5, filtermenu, &filtering_selection, "Filtering");
 }
 
 void setupsetstereo(void) {
@@ -1272,7 +1386,7 @@ static void draw_mainmenu(void) {
     strcat(textbuf,fullscreenmenu[fullscr]);
     n += 12; textprint(51,n,64);
     strcpy(textbuf,"Filtering: ");
-    strcat(textbuf,filtermenu[nearest]);
+    strcat(textbuf,filtermenu[filtering_selection]);
     n += 12; textprint(51,n,64);
     strcpy(textbuf,"Stereoscopic 3D: ");
     strcat(textbuf,stereoscopicmenu[stereo]);
@@ -1421,10 +1535,13 @@ void setupmenu(int ingame) {
                         break;
                     case 14: ;
 #ifdef HAVE_DESKTOP
+                        errbuf[0] = 0;
                         createshortcut(errbuf, sizeof(errbuf) - 1);
                         if (!errbuf[0]) {
                             strcpy(errbuf, "Shortcuts created.");
                         }
+                        // Ensure it's null terminated
+                        errbuf[sizeof(errbuf) - 1] = 0;
                         int j = 0;
                         selectionmenu(1, okmenu, &j, errbuf);
                         break;
@@ -1440,16 +1557,60 @@ void setupmenu(int ingame) {
     drawStackTopIndex--;
 }
 
+void set_window_resolution_override(int width, int height) {
+    window_resolution_override = 1;
+    resolution_override_width = width;
+    resolution_override_height = height;
+}
+
+void set_virtual_resolution_override(float width, float height) {
+    virtual_resolution_override = 1;
+    virtual_resolution_override_width = width;
+    virtual_resolution_override_height = height;
+}
+
 void configure(void) {
     window_in_focus = 1;
 
     screenwidth = window_width;
     screenheight = window_height;
+    if (window_resolution_override) {
+        screenwidth = resolution_override_width;
+        screenheight = resolution_override_height;
+    }
     fullscreen = fullscr;
-    fullfilter = nearest == 2 ? GL_NEAREST : GL_LINEAR_MIPMAP_LINEAR;
-    partialfilter=nearest == 2 ? GL_NEAREST : GL_LINEAR;
 
-    anisotropic = (nearest==0);
+    switch (filtering_selection) {
+        case FILTER_ANISO:
+            anisotropic = 1;
+            fullfilter = GL_LINEAR_MIPMAP_LINEAR;
+            partialfilter = GL_LINEAR;
+            break;
+
+        case FILTER_TRILINEAR:
+            anisotropic = 0;
+            fullfilter = GL_LINEAR_MIPMAP_LINEAR;
+            partialfilter = GL_LINEAR;
+            break;
+
+        case FILTER_NEAREST:
+            anisotropic = 0;
+            fullfilter = GL_NEAREST;
+            partialfilter = GL_NEAREST;
+            break;
+
+        case FILTER_ANISO_NEAREST:
+            anisotropic = 1;
+            fullfilter = GL_LINEAR_MIPMAP_LINEAR;
+            partialfilter = GL_NEAREST;
+            break;
+
+        case FILTER_TRILINEAR_NEAREST:
+            anisotropic = 0;
+            fullfilter = GL_LINEAR_MIPMAP_LINEAR;
+            partialfilter = GL_NEAREST;
+            break;
+    }
 
     speechstatus = sound?2:0;
     switch(music) {
@@ -1510,6 +1671,10 @@ void configure_screen_size(void) {
     /* The view's size and shape come from the screen mode the player chose,
        which the display module works out when it opens the screen. */
     amiga_apply_view();
+    if (virtual_resolution_override) {
+        virtualscreenwidth = virtual_resolution_override_width;
+        virtualscreenheight = virtual_resolution_override_height;
+    }
     return;
 #endif
 
@@ -1551,6 +1716,11 @@ void configure_screen_size(void) {
                 virtualscreenwidth=360;
                 virtualscreenheight=240.0*asph;
     	    }
+    }
+
+    if (virtual_resolution_override) {
+        virtualscreenwidth = virtual_resolution_override_width;
+        virtualscreenheight = virtual_resolution_override_height;
     }
 }
 
@@ -1849,7 +2019,7 @@ static setting_t video_settings[] = {
     INTSETTING(fullscreen, fullscr),
     INTSETTING(width, window_width),
     INTSETTING(height, window_height),
-    INTSETTING(filtering, nearest),
+    INTSETTING(filtering, filtering_selection),
     INTSETTING(scaling, scaling),
     FLOATSETTING(brightness, gammalevel),
     INTSETTING(texturedepth, texturedepth),
@@ -1903,56 +2073,22 @@ void loadsettings(void) {
     char buf[256];
     char *key, *val;
     int curline = 0;
-    #ifdef __APPLE__
-    const char filePath[256] = {0};
-    CFURLRef appUrlRef = CFBundleCopyResourceURL(CFBundleGetMainBundle(), CFSTR("kenfiles"), NULL, NULL);
-    CFStringRef filePathRef = CFURLCopyPath(appUrlRef);
-    const char* resourcePath = CFStringGetCStringPtr(filePathRef, kCFStringEncodingUTF8);
-    snprintf(filePath, sizeof(filePath), "%s/settings.ini", resourcePath);
-    input = fopen(filePath, "r");
-    
-    // Release references
-    CFRelease(filePathRef);
-    CFRelease(appUrlRef);
-    #else
-    // Try local settings.ini first
-    input = fopen("settings.ini", "r");
-    
-    #if defined(__unix__) && !defined(__APPLE__)
-    // If not found locally on Linux, try user's home directory
-    if (input == NULL) {
-        const char* home = getenv("HOME");
-        if (home) {
-            char home_settings[512];
-            snprintf(home_settings, sizeof(home_settings), "%s/.config/ken/settings.ini", home);
-            input = fopen(home_settings, "r");
-        }
-    }
-    
-    // If still not found, try system installation paths
-    if (input == NULL) {
-        input = fopen("/usr/local/share/ken/settings.ini.example", "r");
-        if (input == NULL) {
-            input = fopen("/usr/share/ken/settings.ini.example", "r");
-        }
-    }
-    #endif
-    #endif
+
+    input = fileio_fopen("settings.ini", "r", FIO_USER | FIO_ASSET | FIO_GLOBAL);
 
     setting_section_t* cursection = NULL;
     setting_t* cursetting = NULL;
 
     load_default_settings();
 
+#ifdef __SWITCH__
     if (input == NULL) {
-        #ifdef __SWITCH__
         input = fopen("romfs:/settings_switch.ini", "r");
-        #else
-        if (legacyload)
-            setup();
-        else
-            return;
-        #endif
+    }
+#endif
+
+    if (input == NULL) {
+        return;
     }
 
     if (!key_settings[0].name) {
@@ -2018,20 +2154,7 @@ void loadsettings(void) {
 }
 
 void savesettings(void) {
-    #ifdef __APPLE__
-    const char filePath[256] = {0};
-    CFURLRef appUrlRef = CFBundleCopyResourceURL(CFBundleGetMainBundle(), CFSTR("kenfiles"), NULL, NULL);
-    CFStringRef filePathRef = CFURLCopyPath(appUrlRef);
-    const char* resourcePath = CFStringGetCStringPtr(filePathRef, kCFStringEncodingUTF8);
-    snprintf(filePath, sizeof(filePath), "%s/settings.ini", resourcePath);
-    FILE *output = fopen(filePath, "w");
-    
-    // Release references
-    CFRelease(filePathRef);
-    CFRelease(appUrlRef);
-    #else
-    FILE *output = fopen("settings.ini", "w");
-    #endif
+    FILE *output = fileio_fopen("settings.ini", "w", FIO_USER | FIO_GLOBAL);
 
     setting_section_t* cursection = sections;
     setting_t* cursetting = NULL;
@@ -2055,162 +2178,22 @@ void savesettings(void) {
     fclose(output);
 }
 
-void setup(void) {
-    int i, j, k, walcounter;
-    unsigned int l;
-    unsigned char *v;
-    int deskw, deskh;
+void setup(void)
+{
+    initgameversion(KENS_LABYRINTH_2_1);
 
-    configure();
-    statusbaryoffset=250;
+    introskip = 1;
 
-    /* Display accuracy not important in setup... */
+    override_fullscreen = 0;
 
-    PL_Init();
+    inittablesandsettings();
 
-    PL_GetDesktopSize(&deskw, &deskh);
-
-    if (deskw >= 800 && deskh >= 640) {
-        screenwidth=720; screenheight=480;
-    } else {
-        screenwidth=360; screenheight=240;
-    }
-
-    if (PL_OpenVideo() != 0)
-        fatal_error("Video mode set failed.");
-
-    PL_SetBrightness(1.0); /* Zap gamma correction. */
-
-    virtualscreenwidth=360;
-    virtualscreenheight=240;
-
-    largescreentexture=0;
-
-    if (largescreentexture) {
-        /* One large 512x512 texture. */
-
-        screenbufferwidth=screenbufferheight=512;
-    } else {
-        /* 6*11 matrix of 64x64 tiles with 1 pixel wide borders on shared
-           edges. */
-
-        screenbufferwidth=374;
-        screenbufferheight=746;
-    }
-
-    screenbuffer=malloc(screenbufferwidth*screenbufferheight);
-#ifdef PLATFORM_AMIGA
-    screenbuffer32=NULL;
-#else
-    screenbuffer32=malloc((size_t)screenbufferwidth*screenbufferheight*4);
-#endif
-
-    linecompare(479);
-
-    if (screenbuffer==NULL) {
-        fatal_error("Insufficient memory.");
-    }
-
-    fprintf(stderr,"Loading configuration file...\n");
-
-    loadtables();
-    fullfilter=partialfilter=GL_NEAREST;
-    vidmode = 1;
-    mute = 0;
-    moustat = 1;
-    joyenable = 1;
-
-    musicsource= MUSIC_SOURCE_NONE;
-    speechstatus=0;
-
-    fprintf(stderr,"Allocating memory...\n");
-    if (((lzwbuf = malloc(12304-8200)) == NULL)||
-        ((lzwbuf2=malloc(8200))==NULL))
-    {
-        fatal_error("Error #3: Memory allocation failed.");
-    }
-
-    convwalls = numwalls;
-
-    if ((pic = malloc((numwalls-initialwalls)<<12)) == NULL)
-    {
-        fatal_error("Error #4: This computer does not have enough memory.");
-    }
-    walcounter = initialwalls;
-    if (convwalls > initialwalls)
-    {
-        v = pic;
-        for(i=0;i<convwalls-initialwalls;i++)
-        {
-            walseg[walcounter] = v;
-            walcounter++;
-            v += 4096;
-        }
-    }
-    l = 0;
-    for(i=0;i<240;i++)
-    {
-        times90[i] = l;
-        l += 90;
-    }
-    less64inc[0] = 16384;
-    for(i=1;i<64;i++)
-        less64inc[i] = 16384 / i;
-    for(i=0;i<256;i++)
-        keystatus[i] = 0;
-
-    cur_joystick_index = -1;
-    cur_controller_index = -1;
-
-    FindJoysticks();
-
-    R_InitOverlay();
-
-    saidwelcome = 0;
-    fprintf(stderr,"Loading intro pictures...\n");
-
-    if (lab3dversion == KENS_LABYRINTH_1_0 || lab3dversion == KENS_LABYRINTH_1_1) {
-        kgif(-1);
-        k=0;
-        for(i=0;i<16;i++)
-            for(j=1;j<17;j++)
-            {
-                spritepalette[k++] = (opaldef[i][0]*j)/17;
-                spritepalette[k++] = (opaldef[i][1]*j)/17;
-                spritepalette[k++] = (opaldef[i][2]*j)/17;
-            }
-        fprintf(stderr,"Loading old graphics...\n");
-        loadwalls(0, 1);
-        fade(63);
-        k=0;
-        for(i=0;i<16;i++)
-            for(j=1;j<17;j++)
-            {
-                palette[k++] = (opaldef[i][0]*j)/17;
-                palette[k++] = (opaldef[i][1]*j)/17;
-                palette[k++] = (opaldef[i][2]*j)/17;
-            }
-        settransferpalette();
-        keynames[ACTION_OLD_LOAD] = "LOAD game";
-        keynames[ACTION_OLD_SAVE] = "SAVE game";
-
-    } else {
-        /* The ingame palette is stored in this GIF! */
-        kgif(1);
-        memcpy(spritepalette,palette,768);
-
-        kgif(0);
-        settransferpalette();
-        fprintf(stderr,"Loading graphics...\n");
-        loadwalls(0, 1);
-
-        kgif(1);
-        fade(63);
-    }
+    initvideo();
+    initaudio();
+    initmemory();
+    initgraphics(0, 0);
 
     setupmenu(0);
-
     savesettings();
     PL_Shutdown();
-    exit(0);
 }
