@@ -2,7 +2,7 @@ Short: Ken's Labyrinth 3D shooter Amiga port
 Author: Ken Silverman, Jan Lonnberg, Cameron Armstrong
 Uploader: Cameron Armstrong <cameronscottarmstrong@gmail.com>
 Type: game/shoot
-Version: 4.4.0
+Version: 4.4.1
 Architecture: m68k-amigaos >= 3.0
 Requires: 68020+, asl.library V38+
 Replaces: game/shoot/Kens-Labyrinth.lha

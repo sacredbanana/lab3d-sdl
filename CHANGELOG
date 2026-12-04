@@ -1,3 +1,13 @@
+4.4.1: 2026-12-05
+* Linux AppImage builds
+* New Aniso / Nearest and Trilinear / Nearest texture filtering options
+* Fixed the -skip, -win, -fullscreen and -res command-line options, and added -vres for the virtual resolution
+* Ken's Labyrinth 1.0 and 1.1 now have their own default high score tables
+* The saved games that come with Ken's Labyrinth 1.0, 1.1 and Walken can now be loaded
+* Damaged or truncated saved games now give an error message
+* Resetting audio no longer starts music that was turned off
+* What's New is now scrollable
+
 4.4.0: 2026-09-29
 * Added Walken, the 1992 pre-release of Ken's Labyrinth, to the launcher, on every platform including the Amiga
 * Walken's intro, music, sound effects, cheats and saved games work as in the DOS original, and its saved games are compatible with it

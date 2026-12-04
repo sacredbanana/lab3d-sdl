@@ -42,6 +42,26 @@ static void draw_gamelaunchermenu(void) {
 #define DTEXTC(color, str) strcpy(textbuf, str); textprint(xbase, ybase, color); ybase += 10
 #define DTEXT(str) DTEXTC(96, str)
 
+void whatsnew441(int xbase, int ybase) {
+    DTEXTC(80, "Version 4.4.1 Release");
+    DTEXT("New Aniso / Nearest and Trilinear /");
+    DTEXT("Nearest texture filtering options.");
+
+    ybase += 10;
+
+    DTEXT("Fixed several command-line options.");
+
+    ybase += 10;
+
+    DTEXT("Better high scores and saved games");
+    DTEXT("for Ken's Labyrinth 1.0 and 1.1.");
+
+    ybase += 10;
+
+    DTEXT("Linux AppImage builds.");
+
+}
+
 void whatsnew440(int xbase, int ybase) {
     DTEXTC(80, "Version 4.4.0 Release");
     DTEXT("Added Walken, the 1992 pre-release");
@@ -281,6 +301,7 @@ void whatsnewkenslabyrinth2(int xbase, int ybase) {
 }
 
 static text_drawfunc whatsnew_pages[] = {
+    whatsnew441,
     whatsnew440,
     whatsnew430,
     whatsnew421,
